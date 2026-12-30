@@ -508,7 +508,7 @@ test("분리를 기다리다 화면을 떠나면 MIDI 변환을 시작하지 않
     await route.continue();
   });
   await submitSong(page, "Duet");
-  await expect(page.getByText("Loading")).toBeVisible();
+  await expect(page.getByText("Loading", { exact: true })).toBeVisible();
   await page.locator('footer a[href="/"]').first().click();
   await expect(page).toHaveURL("/");
   const answered = page.waitForResponse("**/split-audio");
