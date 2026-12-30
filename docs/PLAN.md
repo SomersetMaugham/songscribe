@@ -97,7 +97,7 @@
 4. [x] TypeScript 6. 7은 `typescript-eslint`가 지원할 때 결정한다(8.79는 6.1 미만만 지원)
 5. [x] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`와 `tailwind.config.ts`는 제거하고 설정을 `app/globals.css`로 옮겼다. 세 화면 폭과 두 테마의 스크린샷으로 비교
 6. [x] zod 4 + `@hookform/resolvers` 7. `npm audit` 0건
-7. [ ] wavesurfer 8: `normalize` 동작이 바뀌었다는 보고가 있으니 공식 릴리스 노트와 파형 모양 확인
+7. [x] wavesurfer 8. `normalize`가 화면 폭과 관계없이 곡 전체의 최댓값을 기준으로 한다. 홈 데모는 좁은 화면에서 파형이 전보다 낮게 보인다(곡 끝의 순간음이 최댓값)
 8. [ ] motion 15, lucide-react 1, `@studio-freight/lenis` → `lenis`
 
 **완료 조건:** CI 통과, `npm audit`의 심각·높음 0건(남으면 사유 기록), 실제 음원으로 네 모드 수동 확인.

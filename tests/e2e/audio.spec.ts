@@ -324,3 +324,73 @@ test("시각과 템포에 음수를 넣으면 알리고 제출하지 않는다",
     timeout: 20_000,
   });
 });
+
+test("편집: 파형을 눌러 옮기고 끝까지 재생하면 처음으로 돌아간다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  await submitSong(page, "Solo");
+  const play = page.locator("button:has(svg.lucide-circle-play)");
+  const pause = page.locator("button:has(svg.lucide-circle-pause)");
+  await expect(play).toBeVisible({ timeout: 20_000 });
+  const notes = page.locator(".piano-roll-container > div").nth(1);
+  const position = () =>
+    notes.evaluate(
+      (element) =>
+        element.scrollLeft / (element.scrollWidth - element.clientWidth),
+    );
+
+  const waveform = page.locator(".cursor-col-resize");
+  const box = (await waveform.boundingBox())!;
+  await waveform.click({ position: { x: box.width * 0.5, y: 25 } });
+  await expect.poll(position).toBeCloseTo(0.5, 1);
+  await waveform.click({ position: { x: box.width * 0.97, y: 25 } });
+  await expect.poll(position).toBeGreaterThan(0.95);
+
+  await play.click();
+  await expect(pause).toBeVisible();
+  await expect(play).toBeVisible({ timeout: 15_000 });
+  await expect.poll(position).toBe(0);
+
+  // 다시 누르면 처음부터 재생한다
+  await play.click();
+  await expect.poll(position).toBeGreaterThan(0);
+  expect(await position()).toBeLessThan(0.5);
+});
+
+test("편집: 스템을 빠르게 넘겨도 마지막 스템의 음원이 남는다", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await resetBackend(page);
+  await submitSong(page, "Full Band");
+  await expect(page.getByText("Audio Controls")).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.evaluate(() => {
+    const next = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-orientation]")].find(
+        (element) => element.textContent?.trim() === "Next",
+      );
+    return new Promise<void>((resolve) => {
+      const step = () => {
+        const button = next();
+        if (!button) return resolve();
+        button.click();
+        setTimeout(step, 5);
+      };
+      step();
+    });
+  });
+  const play = page.locator("button:has(svg.lucide-circle-play)");
+  await expect(play).toBeVisible({ timeout: 20_000 });
+  await play.click();
+  const notes = page.locator(".piano-roll-container > div").nth(1);
+  await expect
+    .poll(() => notes.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});

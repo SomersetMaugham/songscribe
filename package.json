@@ -46,7 +46,7 @@
     "tone": "^15.1.22",
     "tonejs-midi-fix": "^2.0.28",
     "verovio": "6.5.0",
-    "wavesurfer.js": "^7.12.12",
+    "wavesurfer.js": "^8.1.7",
     "web-audio-beat-detector": "^8.2.39",
     "webmscore": "1.2.1",
     "zod": "^4.6.7"

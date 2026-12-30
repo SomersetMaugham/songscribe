@@ -38,7 +38,6 @@ export default function AudioMidiVisualizer({
   hideTitle = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lastFinish = useRef(0);
   const panNodeRef = useRef<StereoPannerNode | null>(null);
   const { volume: midiVol, pan: midiPan } = controls[0];
   const { volume: audioVol, pan: audioPan } = controls[1];
@@ -74,8 +73,6 @@ export default function AudioMidiVisualizer({
         setProgress(getProgressPercent(wavesurfer));
       }),
       wavesurfer.on("finish", () => {
-        if (Date.now() - lastFinish.current < 1000) return;
-        lastFinish.current = Date.now();
         setIsPlaying(false);
         setProgress(0);
       }),
@@ -83,21 +80,23 @@ export default function AudioMidiVisualizer({
     return () => unsubscribe.forEach((off) => off());
   }, [wavesurfer]);
 
-  // 위에서 "ready"를 구독한 뒤에 불러온다. 불러오는 중에 음원이 바뀌면 wavesurfer가 앞의 것을 버린다
+  // 위에서 "ready"를 구독한 뒤에 불러온다. 불러오는 중에 음원이 바뀌면 앞의 것은 AbortError로 끝난다
   useEffect(() => {
     wavesurfer?.loadBlob(audioBlob).catch((error) => {
+      if (error.name === "AbortError") return;
       console.error("Failed to load audio:", error);
     });
   }, [wavesurfer, audioBlob]);
 
   // wavesurfer에는 패닝이 없어 Web Audio 노드를 거쳐 소리를 낸다
   useEffect(() => {
-    if (!wavesurfer) return;
+    const media = wavesurfer?.getMediaElement();
+    if (!media) return;
 
     const audioCtx = new AudioContext();
     const panNode = audioCtx.createStereoPanner();
     audioCtx
-      .createMediaElementSource(wavesurfer.getMediaElement())
+      .createMediaElementSource(media)
       .connect(panNode)
       .connect(audioCtx.destination);
     panNodeRef.current = panNode;
