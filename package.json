@@ -3,6 +3,9 @@
   "version": "1.2.1",
   "author": "Gabriel Serna",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
