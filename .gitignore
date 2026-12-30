@@ -8,10 +8,13 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
 
 # next.js
 /.next/
 /out/
+/public/vendor/
 
 # production
 /build

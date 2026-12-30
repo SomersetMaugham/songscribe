@@ -1,13 +1,13 @@
 "use client";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CSSTransition } from "react-transition-group";
-import { AudioContext } from "@/app/audio/AudioProvider";
+import { useTranscription } from "@/app/audio/AudioProvider";
 import AudioPart1 from "@/app/audio/AudioPart1";
 import AudioPart2 from "@/app/audio/AudioPart2";
 import AudioPart3 from "@/app/audio/AudioPart3";
 import getTempo from "@/utils/getTempo";
-import isolateAudio from "@/utils/isolateAudio";
-import getAudioFromURL from "@/utils/getAudioFromUrl";
+import { downloadYouTubeAudio, separate } from "@/lib/api/backend";
+import { ApiError } from "@/lib/api/errors";
 import { useToast } from "@/hooks/use-toast";
 import Loading from "@/components/Loading";
 
@@ -16,8 +16,8 @@ export default function AudioForm({
 }: {
   setFormComplete: (value: boolean) => void;
 }) {
-  const { audioForm, setAudioForm, setAudioStorage, songName } =
-    useContext(AudioContext);
+  const { audioForm, setAudioForm, startConversion, songName } =
+    useTranscription();
   const [isPart2Visible, setIsPart2Visible] = useState(false);
   const [isPart3Visible, setIsPart3Visible] = useState(false);
   const [isLoadingVisible, setisLoadingVisible] = useState(false);
@@ -42,97 +42,33 @@ export default function AudioForm({
     if (!isSubmitting) return;
     if (isSubmitting) setIsPart3Visible(false);
 
-    // Set Tempo
     async function submitForm() {
       try {
-        // Get File if YT Link
-        let file = audioForm.audio_file;
-        if (audioForm.audio_link && !file) {
-          const formData = new FormData();
-          formData.append("youtube_url", audioForm.audio_link);
-          file = await getAudioFromURL(formData, setAudioForm);
-        }
-
-        if (!file) {
-          // This shouldn't happen
-          throw new Error("No audio file provided");
-        }
-
-        // Get Tempo
-        let tempo = 120;
-        if (!audioForm.tempo) {
-          tempo = await getTempo(file);
-          setAudioForm({ ...audioForm, tempo });
-        } else tempo = audioForm.tempo;
-        // console.log("tempo: ", tempo);
+        const file =
+          audioForm.audio_file ??
+          (await downloadYouTubeAudio(audioForm.audio_link!));
+        const tempo = audioForm.tempo || (await getTempo(file));
+        setAudioForm((prev) => ({ ...prev, audio_file: file, tempo }));
         songName.current = file.name.split(".")[0];
 
-        // Create Form Data
-        const formData = new FormData();
-        formData.append("audio_file", file);
-        formData.append("separation_mode", `${audioForm.separation_mode}`);
-        formData.append("tempo", `${tempo}`);
-        if (audioForm.start_time)
-          formData.append("start_time", `${audioForm.start_time}`);
-        if (audioForm.end_time)
-          formData.append("end_time", `${audioForm.end_time}`);
-
-        // Make API Request
-        await isolateAudio(formData, setAudioStorage);
-
-        // Success case
-        setTimeout(() => {
-          setIsSubmitting(false);
-          setisLoadingVisible(false);
-        }, 2000);
-      } catch (error: any) {
+        const stems = await separate({
+          file,
+          mode: audioForm.separation_mode!,
+          tempo,
+          startTime: audioForm.start_time,
+          endTime: audioForm.end_time,
+        });
+        startConversion(stems, tempo);
+      } catch (error) {
         setAudioForm({});
-        setIsSubmitting(false);
-        setisLoadingVisible(false);
-        let message: string;
-
-        if (
-          error.message.includes("Failed to fetch") ||
-          error.message.includes("ERR_CONNECTION_REFUSED")
-        ) {
-          message = "Make sure the backend server is running.";
-        } else {
-          switch (error.message) {
-            case "404":
-              message = "Endpoint not Found.";
-              break;
-            case "400":
-              if (audioForm.audio_link) {
-                message =
-                  "Bad Request. Make sure the song is no longer than 6 minutes.";
-              } else {
-                message = "Invalid Form Data.";
-              }
-              break;
-            case "401":
-              if (audioForm.audio_link) {
-                message =
-                  "Unable to access YouTube. Please upload your song as a file instead. Sorry :(";
-              } else {
-                message = "Forbidden. Please try again later.";
-              }
-              break;
-            case "422":
-              message = "Invalid Form Syntax.";
-              break;
-            case "500":
-              message = "Internal Server Error.";
-              break;
-            default:
-              message = "Failed to isolate audio.";
-              break;
-          }
-        }
         toast({
           variant: "destructive",
           title: "Uh oh! Error Isolating Audio!",
-          description: message,
+          description: describeError(error, Boolean(audioForm.audio_link)),
         });
+      } finally {
+        setIsSubmitting(false);
+        setisLoadingVisible(false);
       }
     }
     submitForm();
@@ -226,4 +162,29 @@ export default function AudioForm({
       </CSSTransition>
     </div>
   );
+}
+
+function describeError(error: unknown, fromYouTube: boolean): string {
+  if (!(error instanceof ApiError)) return "Failed to isolate audio.";
+  if (error.unreachable) return "Make sure the backend server is running.";
+  // 백엔드는 YouTube의 봇 확인에 막힌 것도 400으로 답한다
+  if (fromYouTube && error.message.includes("bot"))
+    return "Unable to access YouTube. Please upload your song as a file instead. Sorry :(";
+
+  switch (error.status) {
+    case 400:
+      return fromYouTube
+        ? "Bad Request. Make sure the song is no longer than 6 minutes."
+        : "Invalid Form Data.";
+    case 401:
+      return "Forbidden. Please try again later.";
+    case 404:
+      return "Endpoint not Found.";
+    case 422:
+      return "Invalid Form Syntax.";
+    case 500:
+      return "Internal Server Error.";
+    default:
+      return "Failed to isolate audio.";
+  }
 }

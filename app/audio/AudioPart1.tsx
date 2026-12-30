@@ -1,13 +1,13 @@
 "use client";
 import { Input } from "@/components/ui/input";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import FileUpload from "@/components/FileUpload";
 import { useToast } from "@/hooks/use-toast";
-import { AudioContext } from "@/app/audio/AudioProvider";
+import { useTranscription } from "@/app/audio/AudioProvider";
 
 export default function AudioPart1() {
-  const { setAudioForm } = useContext(AudioContext);
+  const { setAudioForm } = useTranscription();
   const [file, setFile] = useState<File | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const { toast } = useToast();

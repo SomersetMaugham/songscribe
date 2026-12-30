@@ -1,34 +1,18 @@
 import JSZip from "jszip";
-import { AudioStorage } from "./types";
+import type { Stem } from "@/lib/stems";
+import { downloadBlob } from "./downloadBlob";
 
 export async function zipAllParts(
-  audioStorage: AudioStorage,
+  stems: Stem[],
   songName: string,
 ): Promise<void> {
   const zip = new JSZip();
-
-  for (const key in audioStorage) {
-    if (audioStorage[key as keyof AudioStorage]) {
-      const stem = audioStorage[key as keyof AudioStorage];
-
-      // Add audioBlob if it exists
-      if (stem.audioBlob) {
-        zip.file(`${stem.name}_audio.mp3`, stem.audioBlob);
-      }
-
-      // Add midiBlob if it exists
-      if (stem.midiBlob) {
-        zip.file(`${stem.name}_midi.mid`, stem.midiBlob);
-      }
-    }
+  for (const { name, audioBlob, midi } of stems) {
+    zip.file(`${name}_audio.mp3`, audioBlob);
+    if (midi.status === "ready") zip.file(`${name}_midi.mid`, midi.blob);
   }
-
-  // Generate the zip file and create a download link
-  const zipFile = await zip.generateAsync({ type: "blob" });
-  const url = URL.createObjectURL(zipFile);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${songName}_parts.zip`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(
+    await zip.generateAsync({ type: "blob" }),
+    `${songName}_parts.zip`,
+  );
 }

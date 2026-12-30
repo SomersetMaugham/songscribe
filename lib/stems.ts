@@ -1,0 +1,74 @@
+/** 스템에 관한 모든 사실. 스템을 더하거나 이름을 바꿀 때는 이 파일만 고친다. */
+export const STEMS = {
+  vocals: {
+    title: "Vocals",
+    voice: "synth",
+    midi: { number: 80, name: "lead 1 (square)", family: "synth lead" },
+  },
+  no_vocals: {
+    title: "No Vocals",
+    voice: "guitar",
+    midi: { number: 1, name: "acoustic grand piano", family: "keyboard" },
+  },
+  drums: {
+    title: "Drums",
+    voice: "synth",
+    midi: { number: 0, name: "standard kit", family: "drums" },
+    percussion: true,
+  },
+  guitar: {
+    title: "Guitar",
+    voice: "guitar",
+    midi: { number: 27, name: "electric guitar (clean)", family: "guitar" },
+  },
+  bass: {
+    title: "Bass",
+    voice: "bass",
+    midi: { number: 33, name: "electric bass (finger)", family: "bass" },
+  },
+  piano: {
+    title: "Piano",
+    voice: "piano",
+    midi: { number: 1, name: "bright acoustic piano", family: "keyboard" },
+  },
+  other: {
+    title: "Other",
+    voice: "guitar",
+    midi: { number: 20, name: "reed organ", family: "organ" },
+  },
+} as const satisfies Record<string, StemInfo>;
+
+export type StemName = keyof typeof STEMS;
+export type Voice = "synth" | "guitar" | "bass" | "piano";
+
+interface StemInfo {
+  title: string;
+  voice: Voice;
+  midi: { number: number; name: string; family: string };
+  percussion?: boolean;
+}
+
+export type MidiState =
+  | { status: "pending" }
+  | { status: "ready"; blob: Blob }
+  | { status: "failed" };
+
+export interface Stem {
+  name: StemName;
+  audioBlob: Blob;
+  midi: MidiState;
+}
+
+export function isStemName(name: string): name is StemName {
+  return Object.hasOwn(STEMS, name);
+}
+
+export function stemInfo(name: StemName): StemInfo {
+  return STEMS[name];
+}
+
+export function voiceForTitle(title: string): Voice {
+  return (
+    Object.values(STEMS).find((stem) => stem.title === title)?.voice ?? "synth"
+  );
+}

@@ -1,14 +1,14 @@
-import React, { useContext, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { CSSTransition, TransitionGroup } from "react-transition-group";
-import { AudioContext } from "@/app/audio/AudioProvider";
-import type { SeparationMode } from "@/utils/types";
+import { useTranscription } from "@/app/audio/AudioProvider";
+import type { SeparationMode } from "@/lib/types";
 import ModeSelector from "@/components/ModeSelector";
 import { Button } from "@/components/ui/button";
 
 const modes: SeparationMode[] = ["Solo", "Duet", "Small Band", "Full Band"];
 
 export default function AudioPart2() {
-  const { audioForm, setAudioForm } = useContext(AudioContext);
+  const { audioForm, setAudioForm } = useTranscription();
   const [hoveredMode, setHoveredMode] = useState<SeparationMode | null>(null);
   const [selectedMode, setSelectedMode] = useState<SeparationMode | null>(null);
 

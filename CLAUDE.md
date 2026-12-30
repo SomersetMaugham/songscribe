@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 개요
+
+Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 14(App Router) 웹 앱이다. 이 저장소는 **프론트엔드만** 담는다. 음원 분리·MIDI 변환은 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보는 브라우저 안에서 만든다. 실행 중에는 백엔드 외의 외부 서비스를 쓰지 않는다(빌드할 때만 `next/font`가 Google Fonts에서 글꼴을 받는다).
+
+## 명령
+
+```bash
+npm ci                # 의존성 설치 (package-lock.json 기준)
+npm run dev           # 개발 서버 (localhost:3000)
+npm run build         # 프로덕션 빌드 (타입 검사 포함)
+npm run typecheck     # 타입 검사만
+npm test              # 단위 테스트 (Vitest). 하나만: npx vitest run tests/unit/mergeMidi.test.ts
+npm run test:e2e      # 화면 전체 흐름 (Playwright, 모의 백엔드). 하나만: npm run test:e2e -- -g "Solo"
+npx prettier --check app components utils hooks lib   # 포맷 검사 (Tailwind 클래스 정렬 플러그인 포함)
+```
+
+ESLint 설정은 없다. `components/ui/form.tsx`, `components/ui/skeleton.tsx`, `hooks/use-toast.ts`는 원래부터 Prettier 검사에 걸린다.
+
+## 환경 변수 (`.env.local`)
+
+`.env.example`을 복사해 만든다. 빌드는 없어도 되지만 `/audio` 흐름은 아래 값과 실행 중인 백엔드가 있어야 동작한다. 로컬 백엔드 실행 명령은 `docs/PLAN.md`의 0단계에 있다. `tests/fixtures/backend/`는 실제 백엔드 응답이므로 손으로 고치지 않고 `generate.sh`로 다시 만든다.
+
+- `NEXT_PUBLIC_API_BASE_URL`: Python 백엔드 주소
+
+## 아키텍처: `/audio` 파이프라인
+
+핵심 기능은 모두 `app/audio/`의 한 페이지에서 일어난다. 단계 전환은 라우팅이 아니라 `CSSTransition`과 로컬 상태로 하며, 다음 단계가 이전 단계의 `onExited` 콜백에서 시작되는 곳이 많다. 전환을 고치면 제출 흐름도 깨질 수 있다.
+
+의존 방향은 `app` → `components` → `utils` → `lib` 한쪽이다(`hooks`와 `components/ui`의 토스트만 예외). `lib`은 React와 화면을 모르며 다른 폴더를 가져오지 않는다.
+
+- `lib/stems.ts`: 스템에 관한 모든 사실(이름, 표시 제목, 재생 음색, 병합 악기, 타악기 여부). 스템을 더하거나 바꿀 때는 이 파일만 고친다
+- `lib/api/`: 백엔드 호출. 실패는 모두 `ApiError`(`status`, 서버에 닿지 못하면 `unreachable`)로 던지고, 사용자 문구는 호출한 화면이 정한다
+- `lib/score/`: 합친 MIDI를 MusicXML, SVG, PDF로 바꾼다
+- `lib/conversionQueue.ts`: 스템을 한 번에 하나씩 변환하는 큐
+
+공유 상태는 `AudioProvider`의 `useTranscription()`으로 읽는다. `stems`는 `{ name, audioBlob, midi }` 배열이고 `midi.status`는 `pending`·`ready`·`failed` 중 하나다. 전부 메모리에만 있어 새로고침하면 사라진다.
+
+1. **입력** (`AudioForm` → `AudioPart1~3`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120).
+2. **분리** (`separate()`): Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
+3. **MIDI 변환** (`startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않는다. 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
+4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다.
+5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `ExportView` → `lib/score/engraver.ts` → `SheetMusic`): 스템 MIDI를 합치고 악보를 만들어 보여 준다. 재생, PDF, MusicXML도 여기서 나온다. 악보 만들기에 실패해도 MIDI와 음원은 받을 수 있다.
+
+### 악보 만들기
+
+`webmscore`(MuseScore의 WebAssembly판)가 MIDI를 MusicXML과 PDF로 바꾸고, Verovio가 화면에 그린다. 각 단계가 필요한 이유는 `docs/LOCAL_SCORE.md`에 있다. 고치기 전에 읽는다.
+
+- 엔진 파일은 `predev`·`prebuild`가 `public/vendor/`로 복사한다. `import "webmscore"`를 쓰면 CDN에서 엔진을 받으므로 쓰지 않는다
+- 작업마다 Worker를 새로 만든다. 한 인스턴스로 파일을 두 번 열면 메모리 오류가 날 수 있다
+- 내려받는 MIDI는 원래 합친 MIDI이고, 16분음표 격자에 맞춘 MIDI는 악보에만 쓴다
+- `webmscore`는 GPL이다. 앱을 공개 배포하면 GPL 조건을 따라야 한다
+
+## 주의할 점
+
+- `tests/e2e/`는 프로덕션 빌드를 띄우고 `tests/fixtures/backend/`로 답하는 모의 백엔드(4010번)를 쓴다. 실제 백엔드는 필요 없다. 127.0.0.1 외의 주소에 요청하면 실패한다.
+- `utils/triggerNote.ts`는 드럼 음 이름(`D2` = 스네어 등)을 샘플에 직접 연결하고, 모르는 음은 킥으로 친다.
+- `MidiSlider`의 `name`은 `MidiEditor`가 읽는 FormData 키(`note_segmentation` 등)로 이어진다. 주파수 슬라이더의 값은 Hz가 아니라 `utils/sliderFrequencyScaling.ts` 배열의 인덱스다.
+- MIDI 파싱에는 `@tonejs/midi`가 아니라 `tonejs-midi-fix`를 쓴다.
+- `cn`은 `@/lib/utils`에서 가져온다(shadcn/ui 설정 기준). `utils/cn.ts`는 쓰이지 않는 중복이다.
