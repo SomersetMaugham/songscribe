@@ -68,7 +68,7 @@ const PanKnob = ({ value, setValue }: Props) => {
     // Map totalAngle to value
     const totalAngleRangeRadians = (280 * Math.PI) / 180; // 280 degrees in radians
     const valueRange = max - min; // 200
-    let newValue =
+    const newValue =
       startValue + (totalAngle.current / totalAngleRangeRadians) * valueRange;
 
     let finalValue = Math.round(newValue / 10) * 10;

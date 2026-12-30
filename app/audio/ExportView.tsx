@@ -237,6 +237,8 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
           </AccordionItem>
           <AccordionItem
             value="back"
+            // 페이지를 새로 불러와 메모리에 있는 스템과 MIDI를 비운다
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             onClick={() => (window.location.href = "/audio")}
             className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
           >
@@ -247,5 +249,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
     </div>
   );
 });
+
+ExportView.displayName = "ExportView";
 
 export default ExportView;

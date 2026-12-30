@@ -72,7 +72,7 @@ function isValidYouTubeUrl(urlString: string): boolean {
       return url.pathname.length > 1;
     }
     return false;
-  } catch (e) {
+  } catch {
     // Invalid URL
     return false;
   }

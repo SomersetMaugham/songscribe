@@ -67,7 +67,7 @@ const PianoRoll: React.FC<PianoRollProps> = ({
   // Helper function to compare two sets
   const areSetsEqual = (a: Set<string>, b: Set<string>): boolean => {
     if (a.size !== b.size) return false;
-    for (let item of a) {
+    for (const item of a) {
       if (!b.has(item)) return false;
     }
     return true;

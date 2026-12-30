@@ -2,7 +2,6 @@
 
 import AudioMidiVisualizer from "@/components/AudioMidiVisualizer";
 import AudioMixer from "@/components/AudioMixer";
-import MidiAdjustments from "@/components/MidiAdjustments";
 import {
   Accordion,
   AccordionContent,
@@ -10,13 +9,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import getSamples from "@/utils/getSamples";
-import {
-  FormEventHandler,
-  MouseEventHandler,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function DemoSection() {
   const [samples, setSamples] = useState<{

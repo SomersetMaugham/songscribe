@@ -105,4 +105,6 @@ const ModeSelector = forwardRef<HTMLDivElement, Props>(
   },
 );
 
+ModeSelector.displayName = "ModeSelector";
+
 export default ModeSelector;

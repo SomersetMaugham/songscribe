@@ -44,6 +44,7 @@ declare module "rc-knob" {
     activeColor?: string;
     className?: string;
     activeClassName?: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 원본 라이브러리에 타입이 없다
     fn?: (props: any) => ReactNode;
     percentage?: number;
   }
