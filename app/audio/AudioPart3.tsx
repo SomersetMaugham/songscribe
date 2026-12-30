@@ -1,8 +1,10 @@
 "use client";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Options } from "@/app/audio/audioFlow";
+import { useTranscription } from "@/app/audio/AudioProvider";
+import { createOptionsSchema, OptionsValues } from "@/app/audio/optionsSchema";
+import { useAudioDuration } from "@/hooks/use-audio-duration";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -15,26 +17,28 @@ import {
 } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 
-const optionalWholeNumber = z
-  .int()
-  .min(0, "Number must be greater than or equal to 0")
-  .optional();
-
-const formSchema = z.object({
-  start_time: optionalWholeNumber,
-  end_time: optionalWholeNumber,
-  tempo: optionalWholeNumber,
-});
+/** YouTube 링크에 백엔드가 두는 제한과 같다. 파일은 막지 않고 알리기만 한다. */
+const LONG_SECTION_SECONDS = 360;
 
 export default function AudioPart3({
   onSubmit,
 }: {
   onSubmit: (options: Options) => void;
 }) {
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+  const { audioForm } = useTranscription();
+  const song = audioForm.audio_file;
+  const duration = useAudioDuration(song);
+  const form = useForm<OptionsValues>({
+    resolver: zodResolver(createOptionsSchema(duration)),
     defaultValues: {},
   });
+  const [start, end] = useWatch({
+    control: form.control,
+    name: ["start_time", "end_time"],
+  });
+  const isLong =
+    duration !== null &&
+    (end ?? duration) - (start ?? 0) > LONG_SECTION_SECONDS;
 
   return (
     <Form {...form}>
@@ -43,9 +47,27 @@ export default function AudioPart3({
         className="flex w-full flex-col items-center justify-center space-y-8"
       >
         <div className="w-full max-w-[500px] min-w-[300px] rounded-2xl bg-accent p-6 shadow-lg lg:w-3/4 lg:p-8 dark:shadow-stone-950">
+          <div className="mb-6 text-sm text-card-foreground">
+            {song && (
+              <p className="font-semibold break-words text-foreground">
+                {describeSong(song, duration)}
+              </p>
+            )}
+            <p>
+              Leave the times empty to transcribe the whole song. Shorter
+              sections finish faster.
+            </p>
+            {isLong && (
+              <p role="status" className="mt-2 font-medium text-foreground">
+                This is longer than 6 minutes and may take very long or run out
+                of memory. Consider a shorter section.
+              </p>
+            )}
+          </div>
           <FormField
             control={form.control}
             name="start_time"
+            rules={{ deps: ["end_time"] }}
             render={({ field }) => (
               <FormItem className="max-lg:*:text-base/6">
                 <FormLabel>Start Time</FormLabel>
@@ -72,6 +94,7 @@ export default function AudioPart3({
           <FormField
             control={form.control}
             name="end_time"
+            rules={{ deps: ["start_time"] }}
             render={({ field }) => (
               <FormItem className="mt-4 max-lg:*:text-base/6">
                 <FormLabel>End Time</FormLabel>
@@ -133,4 +156,12 @@ export default function AudioPart3({
       </form>
     </Form>
   );
+}
+
+function describeSong(song: File, duration: number | null): string {
+  const size = `${(song.size / 1_000_000).toFixed(1)} MB`;
+  if (duration === null) return `${song.name} · ${size}`;
+  const total = Math.ceil(duration);
+  const clock = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  return `${song.name} · ${clock} (${total} seconds) · ${size}`;
 }

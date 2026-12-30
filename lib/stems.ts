@@ -49,9 +49,11 @@ interface StemInfo {
 }
 
 export type MidiState =
+  /** 앞선 스템이 끝나기를 기다린다. */
   | { status: "pending" }
+  | { status: "converting" }
   | { status: "ready"; blob: Blob }
-  | { status: "failed" };
+  | { status: "failed"; error: unknown };
 
 export interface Stem {
   name: StemName;

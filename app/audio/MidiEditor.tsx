@@ -9,13 +9,15 @@ import {
 } from "react";
 import { useTranscription } from "./AudioProvider";
 import { useToast } from "@/hooks/use-toast";
-import { stemInfo } from "@/lib/stems";
+import { MidiState, stemInfo } from "@/lib/stems";
+import { ApiError } from "@/lib/api/errors";
 import mergeMidi from "@/utils/mergeMidi";
 import { MidiAdjustments as Adjustments } from "@/lib/types";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import AudioMidiVisualizer from "@/components/AudioMidiVisualizer";
 import MidiAdjustments from "@/components/MidiAdjustments";
 import AudioMixer from "@/components/AudioMixer";
+import StemProgress from "@/components/StemProgress";
 import {
   Accordion,
   AccordionContent,
@@ -67,6 +69,11 @@ const MidiEditor = forwardRef(
     const isLastKey = selectedMidi === stems.length - 1;
     const isFirstKey = selectedMidi === 0;
     const isMidiComplete = stems.every(({ midi }) => midi.status === "ready");
+
+    const selectStem = (index: number) => {
+      setSelectedMidi(index);
+      setPageUpdate(!pageUpdate);
+    };
 
     const handleOpen: MouseEventHandler<HTMLButtonElement> = () => {
       setTimeout(() => {
@@ -136,105 +143,109 @@ const MidiEditor = forwardRef(
       });
 
     return (
-      <div
-        ref={ref}
-        className="flex w-full flex-col items-start justify-center max-xl:max-w-[800px] xl:flex-row xl:space-x-12"
-      >
-        <AudioMidiVisualizer
-          name={stemInfo(stem.name).title}
-          audioBlob={stem.audioBlob}
-          midiFile={stem.midi.status === "ready" ? stem.midi.blob : null}
-          onRetry={
-            stem.midi.status === "failed" ? () => regenerate(stem) : undefined
-          }
-          controls={[midiControls, originalAudioControls]}
-          pageUpdate={pageUpdate}
-        />
-        <Accordion
-          type="single"
-          orientation="horizontal"
-          className="flex w-full flex-col justify-between max-xl:mt-8 max-xl:ml-0 xl:h-[565.6px] xl:max-w-[300px]"
-          collapsible
-        >
-          <div
-            className={`flex flex-col space-y-4 xl:justify-between ${midiOpen ? "justify-between xl:h-[565.6px]" : "justify-normal"}`}
+      <div ref={ref} className="w-full max-w-[800px] xl:max-w-[1148px]">
+        {stems.length > 1 && (
+          <StemProgress
+            stems={stems}
+            selected={selectedMidi}
+            onSelect={selectStem}
+          />
+        )}
+        <div className="flex w-full flex-col items-start justify-center xl:flex-row xl:space-x-12">
+          <AudioMidiVisualizer
+            name={stemInfo(stem.name).title}
+            audioBlob={stem.audioBlob}
+            midiFile={stem.midi.status === "ready" ? stem.midi.blob : null}
+            onRetry={
+              stem.midi.status === "failed" ? () => regenerate(stem) : undefined
+            }
+            message={describeMidi(stem.midi)}
+            controls={[midiControls, originalAudioControls]}
+            pageUpdate={pageUpdate}
+          />
+          <Accordion
+            type="single"
+            orientation="horizontal"
+            className="flex w-full flex-col justify-between max-xl:mt-8 max-xl:ml-0 xl:h-[565.6px] xl:max-w-[300px]"
+            collapsible
           >
-            {!isDrums && (
+            <div
+              className={`flex flex-col space-y-4 xl:justify-between ${midiOpen ? "justify-between xl:h-[565.6px]" : "justify-normal"}`}
+            >
+              {!isDrums && (
+                <AccordionItem
+                  value="midi-adjustments"
+                  className="rounded-3xl shadow-md"
+                >
+                  <AccordionTrigger
+                    ref={midiAdjustments}
+                    onClick={handleOpen}
+                    className="font-heading w-full rounded-3xl border-2 border-border bg-accent px-6 data-[state=open]:rounded-b-none"
+                  >
+                    Midi Adjustments
+                  </AccordionTrigger>
+                  <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
+                    <MidiAdjustments handleSubmit={handleRegenerateMidi} />
+                  </AccordionContent>
+                </AccordionItem>
+              )}
               <AccordionItem
-                value="midi-adjustments"
+                value="audio-controls"
                 className="rounded-3xl shadow-md"
               >
                 <AccordionTrigger
-                  ref={midiAdjustments}
+                  ref={audioControls}
                   onClick={handleOpen}
-                  className="font-heading w-full rounded-3xl border-2 border-border bg-accent px-6 data-[state=open]:rounded-b-none"
+                  className="font-heading w-max rounded-3xl border-2 border-border bg-accent px-6 data-[state=open]:rounded-b-none xl:max-w-[300px]"
                 >
-                  Midi Adjustments
+                  Audio Controls
                 </AccordionTrigger>
-                <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
-                  <MidiAdjustments handleSubmit={handleRegenerateMidi} />
+                <AccordionContent className="flex h-72 flex-row items-center justify-around gap-4 rounded-b-3xl border-2 border-t-0 border-border bg-card px-6 dark:bg-popover">
+                  <AudioMixer name="Midi" controls={midiControls} />
+                  <AudioMixer
+                    name="Original"
+                    controls={originalAudioControls}
+                  />
                 </AccordionContent>
               </AccordionItem>
-            )}
-            <AccordionItem
-              value="audio-controls"
-              className="rounded-3xl shadow-md"
-            >
-              <AccordionTrigger
-                ref={audioControls}
-                onClick={handleOpen}
-                className="font-heading w-max rounded-3xl border-2 border-border bg-accent px-6 data-[state=open]:rounded-b-none xl:max-w-[300px]"
-              >
-                Audio Controls
-              </AccordionTrigger>
-              <AccordionContent className="flex h-72 flex-row items-center justify-around gap-4 rounded-b-3xl border-2 border-t-0 border-border bg-card px-6 dark:bg-popover">
-                <AudioMixer name="Midi" controls={midiControls} />
-                <AudioMixer name="Original" controls={originalAudioControls} />
-              </AccordionContent>
-            </AccordionItem>
-          </div>
-          {!midiOpen && (
-            <div className="flex flex-row max-xl:mt-4 max-xl:items-center max-xl:justify-center max-xl:space-x-8 xl:flex-col xl:space-y-4">
-              {!isFirstKey && (
-                <AccordionItem
-                  value="back"
-                  onClick={() => {
-                    setSelectedMidi(selectedMidi - 1);
-                    setPageUpdate(!pageUpdate);
-                  }}
-                  className="button-secondary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl border-2 border-border px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
-                >
-                  Back <ArrowLeft className="size-4" />
-                </AccordionItem>
-              )}
-              {!isLastKey ? (
-                <AccordionItem
-                  value="next"
-                  onClick={() => {
-                    setSelectedMidi(selectedMidi + 1);
-                    setPageUpdate(!pageUpdate);
-                  }}
-                  className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
-                >
-                  Next <ArrowRight className="size-4" />
-                </AccordionItem>
-              ) : (
-                <AccordionItem
-                  value="export"
-                  aria-disabled={!isMidiComplete}
-                  onClick={() => {
-                    if (!isMidiComplete || isSubmitting) return;
-                    setPageUpdate(!pageUpdate);
-                    startMerge();
-                  }}
-                  className={`flex w-full items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px] ${isMidiComplete ? "button-action cursor-pointer" : "button-action-disabled cursor-default"}`}
-                >
-                  {!isSubmitting ? "Export" : "Exporting..."}
-                </AccordionItem>
-              )}
             </div>
-          )}
-        </Accordion>
+            {!midiOpen && (
+              <div className="flex flex-row max-xl:mt-4 max-xl:items-center max-xl:justify-center max-xl:space-x-8 xl:flex-col xl:space-y-4">
+                {!isFirstKey && (
+                  <AccordionItem
+                    value="back"
+                    onClick={() => selectStem(selectedMidi - 1)}
+                    className="button-secondary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl border-2 border-border px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
+                  >
+                    Back <ArrowLeft className="size-4" />
+                  </AccordionItem>
+                )}
+                {!isLastKey ? (
+                  <AccordionItem
+                    value="next"
+                    onClick={() => selectStem(selectedMidi + 1)}
+                    className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
+                  >
+                    Next <ArrowRight className="size-4" />
+                  </AccordionItem>
+                ) : (
+                  <AccordionItem
+                    value="export"
+                    aria-disabled={!isMidiComplete}
+                    onClick={() => {
+                      if (!isMidiComplete || isSubmitting) return;
+                      setPageUpdate(!pageUpdate);
+                      startMerge();
+                    }}
+                    className={`flex w-full items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px] ${isMidiComplete ? "button-action cursor-pointer" : "button-action-disabled cursor-default"}`}
+                  >
+                    {!isSubmitting ? "Export" : "Exporting..."}
+                  </AccordionItem>
+                )}
+              </div>
+            )}
+          </Accordion>
+        </div>
       </div>
     );
   },
@@ -243,3 +254,16 @@ const MidiEditor = forwardRef(
 MidiEditor.displayName = "MidiEditor";
 
 export default MidiEditor;
+
+function describeMidi(midi: MidiState): string {
+  switch (midi.status) {
+    case "pending":
+      return "Waiting to be converted...";
+    case "failed":
+      return midi.error instanceof ApiError && midi.error.unreachable
+        ? "Failed to generate Midi. Make sure the backend server is running."
+        : "Failed to generate Midi.";
+    default:
+      return "Generating Midi...";
+  }
+}

@@ -21,6 +21,8 @@ interface Props {
   midiFile: Blob | null;
   /** 변환에 실패했을 때만 넘긴다. */
   onRetry?: () => void;
+  /** MIDI가 없을 때 그 자리에 보일 문구 */
+  message?: string;
   controls: Controls[];
   pageUpdate: boolean;
   isDemo?: boolean;
@@ -32,6 +34,7 @@ export default function AudioMidiVisualizer({
   audioBlob,
   midiFile,
   onRetry,
+  message = "Generating Midi...",
   controls,
   pageUpdate,
   isDemo = false,
@@ -156,9 +159,9 @@ export default function AudioMidiVisualizer({
             {onRetry ? (
               <div
                 role="alert"
-                className="flex h-[300px] flex-col items-center justify-center gap-4 rounded-2xl bg-accent text-card-foreground shadow-lg xl:h-[400px] dark:shadow-stone-950"
+                className="flex h-[300px] flex-col items-center justify-center gap-4 rounded-2xl bg-accent px-6 text-center text-card-foreground shadow-lg xl:h-[400px] dark:shadow-stone-950"
               >
-                Failed to generate Midi.
+                {message}
                 <Button
                   size="sm"
                   onClick={onRetry}
@@ -169,7 +172,7 @@ export default function AudioMidiVisualizer({
               </div>
             ) : (
               <Skeleton className="flex h-[300px] items-center justify-center rounded-2xl bg-accent text-card-foreground shadow-lg xl:h-[400px] dark:shadow-stone-950">
-                Generating Midi...
+                {message}
               </Skeleton>
             )}
             <div className="h-[42px]" />{" "}

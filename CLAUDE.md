@@ -40,9 +40,9 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 - `lib/score/`: 합친 MIDI를 MusicXML, SVG, PDF로 바꾼다
 - `lib/conversionQueue.ts`: 스템을 한 번에 하나씩 변환하는 큐
 
-공유 상태는 `AudioProvider`의 `useTranscription()`으로 읽는다. `stems`는 `{ name, audioBlob, midi }` 배열이고 `midi.status`는 `pending`·`ready`·`failed` 중 하나다. 전부 메모리에만 있어 새로고침하면 사라진다.
+공유 상태는 `AudioProvider`의 `useTranscription()`으로 읽는다. `stems`는 `{ name, audioBlob, midi }` 배열이고 `midi.status`는 `pending`(차례 기다림)·`converting`·`ready`·`failed` 중 하나다. 전부 메모리에만 있어 새로고침하면 사라진다.
 
-1. **입력** (`AudioForm` → `AudioPart1~3`, 제출은 `AudioProvider`의 `transcribe()`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120).
+1. **입력** (`AudioForm` → `AudioPart1~3`, 제출은 `AudioProvider`의 `transcribe()`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120). 백엔드는 범위를 벗어난 시각을 오류 없이 무시하므로(곡 끝까지 처리하기도 한다) `app/audio/optionsSchema.ts`가 미리 막는다.
 2. **분리** (`separate()`): Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
 3. **MIDI 변환** (`AudioProvider`의 `startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않는다. 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
 4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다. `PianoRoll`은 화면만 맡고, 그리기는 `utils/drawPianoRoll.ts`, 소리는 `hooks/use-roll-player.ts`(→ `utils/rollPlayer.ts`)가 맡는다. Transport는 악보 재생과 함께 쓰는 전역 하나라서, 자기가 시작한 재생만 멈춰야 한다.

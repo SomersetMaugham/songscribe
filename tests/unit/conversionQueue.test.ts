@@ -40,7 +40,9 @@ test("한 번에 하나씩 차례로 변환한다", async () => {
   calls[1].finish("b");
   await flush();
   expect(changes).toEqual([
+    ["vocals", "converting"],
     ["vocals", "ready"],
+    ["bass", "converting"],
     ["bass", "ready"],
   ]);
 });
@@ -57,9 +59,12 @@ test("하나가 실패해도 나머지를 계속하고, 다시 시도할 수 있
   calls[2].finish("a");
   await flush();
   expect(changes).toEqual([
+    ["vocals", "converting"],
     ["vocals", "failed"],
+    ["bass", "converting"],
     ["bass", "ready"],
     ["vocals", "pending"],
+    ["vocals", "converting"],
     ["vocals", "ready"],
   ]);
 });
@@ -71,7 +76,11 @@ test("다시 요청한 스템을 먼저 변환하고 낡은 결과는 버린다"
   calls[0].finish("old");
   await flush();
   expect(calls.map((c) => c.name)).toEqual(["vocals", "vocals"]);
-  expect(changes).toEqual([["vocals", "pending"]]);
+  expect(changes).toEqual([
+    ["vocals", "converting"],
+    ["vocals", "pending"],
+    ["vocals", "converting"],
+  ]);
   calls[1].finish("new");
   await flush();
   expect(await blobs.vocals!.text()).toBe("new");
@@ -84,5 +93,5 @@ test("닫은 뒤에는 결과를 알리지 않고 더 요청하지 않는다", a
   calls[0].finish("a");
   await flush();
   expect(calls).toHaveLength(1);
-  expect(changes).toEqual([]);
+  expect(changes).toEqual([["vocals", "converting"]]);
 });

@@ -30,12 +30,13 @@ export function createConversionQueue({ convert, onChange }: Options) {
     running = true;
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { stem, adjustments } = job;
+      onChange(stem.name, { status: "converting" });
       let midi: MidiState;
       try {
         midi = { status: "ready", blob: await convert(stem, adjustments) };
       } catch (error) {
         console.error(`Failed to convert ${stem.name}:`, error);
-        midi = { status: "failed" };
+        midi = { status: "failed", error };
       }
       // 그사이 같은 스템을 다시 요청했으면 이 결과는 낡은 것이다
       if (!closed && !waiting(stem.name)) onChange(stem.name, midi);

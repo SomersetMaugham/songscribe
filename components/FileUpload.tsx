@@ -3,6 +3,8 @@ import { useRef } from "react";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
 
+export const AUDIO_EXTENSIONS = [".mp3", ".wav", ".ogg", ".flac"];
+
 interface Props {
   setFile: (file: File | null) => void;
 }
@@ -43,7 +45,7 @@ export default function FileUpload({ setFile }: Props) {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept=".mp3, .wav, .ogg, .flac"
+        accept={AUDIO_EXTENSIONS.join(", ")}
         className="hidden"
       />
       <Image
@@ -58,6 +60,9 @@ export default function FileUpload({ setFile }: Props) {
         <span className="cursor-pointer font-semibold text-yellow-600 dark:text-yellow-700">
           browse
         </span>
+      </p>
+      <p className="text-xs text-muted-foreground select-none">
+        MP3, WAV, OGG or FLAC
       </p>
     </div>
   );
