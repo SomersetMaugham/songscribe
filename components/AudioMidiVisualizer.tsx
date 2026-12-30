@@ -4,6 +4,7 @@ import PianoRoll from "@/components/PianoRoll";
 import { useWavesurfer } from "@wavesurfer/react";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
+import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
 
 interface Controls {
@@ -16,7 +17,10 @@ interface Controls {
 interface Props {
   name: string;
   audioBlob: Blob;
-  midiFile: Blob;
+  /** 없으면 아직 변환 중이거나 변환에 실패한 것이다. */
+  midiFile: Blob | null;
+  /** 변환에 실패했을 때만 넘긴다. */
+  onRetry?: () => void;
   controls: Controls[];
   pageUpdate: boolean;
   isDemo?: boolean;
@@ -27,6 +31,7 @@ export default function AudioMidiVisualizer({
   name,
   audioBlob,
   midiFile,
+  onRetry,
   controls,
   pageUpdate,
   isDemo = false,
@@ -219,9 +224,25 @@ export default function AudioMidiVisualizer({
           />
         ) : (
           <div>
-            <Skeleton className="flex h-[300px] items-center justify-center rounded-2xl bg-accent text-card-foreground shadow-lg dark:shadow-stone-950 xl:h-[400px]">
-              Generating Midi...
-            </Skeleton>
+            {onRetry ? (
+              <div
+                role="alert"
+                className="flex h-[300px] flex-col items-center justify-center gap-4 rounded-2xl bg-accent text-card-foreground shadow-lg dark:shadow-stone-950 xl:h-[400px]"
+              >
+                Failed to generate Midi.
+                <Button
+                  size="sm"
+                  onClick={onRetry}
+                  className="button-primary rounded-3xl font-semibold"
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <Skeleton className="flex h-[300px] items-center justify-center rounded-2xl bg-accent text-card-foreground shadow-lg dark:shadow-stone-950 xl:h-[400px]">
+                Generating Midi...
+              </Skeleton>
+            )}
             <div className="h-[42px]" />{" "}
             {/* Compensate for button height + margin */}
           </div>

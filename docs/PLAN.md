@@ -31,12 +31,13 @@
 | F1 | Flat API 키가 브라우저 번들에 노출됨 | `utils/flat.ts` |
 | F2 | 악보 한도에 걸리면 앱의 **모든** 악보를 삭제함. 다른 사용자의 악보도 포함 | `app/api/cron/route.ts`, `utils/clearScores.ts` |
 | F3 | MIDI 변환이 HTTP 오류여도 응답 본문을 MIDI로 저장함 | `utils/getMidi.ts` |
-| F4 | 스템이 zip에서 하나씩 저장될 때마다 effect가 돌아, 같은 스템을 중복 변환할 수 있음 | `app/audio/page.tsx`, `utils/isolateAudio.ts` |
+| F4 | 스템이 저장될 때마다 effect가 돌아, 같은 스템을 중복 변환할 수 있는 구조. 53MB zip으로도 재현되지는 않음 | `app/audio/page.tsx`, `utils/isolateAudio.ts` |
 | F5 | zip 해제를 기다리지 않고 2초 지연으로 가림. 늦거나 실패하면 `MidiEditor`가 빈 저장소를 읽어 죽을 수 있음 | `utils/isolateAudio.ts`, `app/audio/AudioForm.tsx` |
 | F6 | 재생성 요청이 예외를 던지면 변환 잠금이 풀리지 않음 | `app/audio/MidiEditor.tsx` |
 | F7 | Flat이 402 외의 오류를 돌려줘도 성공으로 처리함 | `utils/flat.ts` |
 | F8 | 조표가 있는 MIDI가 하나도 없으면 병합이 실패함 | `utils/mergeMidi.ts` |
 | F9 | 타입은 `others`, 백엔드와 나머지 코드는 `other` | `utils/types.ts` |
+| F10 | YouTube 입력에서 템포를 비우면 받은 원본 음원을 상태에서 덮어써 "Original Audio" 내려받기가 실패함 | `app/audio/AudioForm.tsx` |
 | B1 | 모든 요청이 `data/temp`를 공유하고 정리할 때 폴더 전체를 지움. 동시 사용자끼리 파일이 섞이거나 지워질 수 있음 | 백엔드 `main.py` |
 | B2 | 업로드 파일 이름을 검증 없이 경로에 씀 | 백엔드 `main.py` |
 | B4 | YouTube 다운로드 실패(400). 이미지의 yt-dlp가 2024.11.4로 오래됨. 영상 1개로 확인 | 백엔드 `youtube.py` |
@@ -66,17 +67,19 @@
 **완료 조건:** 네 모드의 결과가 저장돼 있고, 되는 기능과 안 되는 기능의 목록이 있다.
 
 ### 1단계. 안전망
-- [ ] Vitest: `mergeMidi`, `getMidi`, `isolateAudio`, `flat`, `sliderFrequencyScaling`
-- [ ] Playwright: 백엔드와 Flat을 모킹해 업로드 → 편집 → 내보내기 전체 흐름 1개, 오류 흐름 2개
+- [x] Vitest: 병합, 백엔드 호출, 변환 큐, Flat 게시
+- [x] Playwright: 백엔드와 Flat을 모킹해 전체 흐름 2개, 오류 흐름 4개
 - [ ] ESLint와 `typecheck`·`lint`·`test`·`format` 스크립트
 - [ ] GitHub Actions: 타입 검사, 린트, 테스트, 빌드
 
-**완료 조건:** PR마다 CI가 돌고 현재 동작이 테스트로 고정돼 있다. F3~F9는 실패를 예상하는 테스트로 기록한다.
+**완료 조건:** PR마다 CI가 돌고 현재 동작이 테스트로 고정돼 있다. F3~F10은 아래 6절의 구조 개편에서 고쳤다.
 
 ### 2단계. 보안과 결함 수정
-- [ ] F1: Flat 호출을 서버 Route Handler로 옮기고 키 이름에서 `NEXT_PUBLIC_` 제거. **기존 키는 폐기하고 새로 발급**
-- [ ] F2: 전체 삭제 대신 일정 시간이 지난 악보만 삭제. Flat 응답에 생성 시각이 있는지 먼저 확인
-- [ ] F3~F9 수정
+- [x] F1: Flat 호출을 서버 Route Handler(`/api/scores`)로 옮기고 키 이름을 `FLAT_API_KEY`로 변경
+- [ ] F1: 예전 방식으로 배포한 적이 있는 Flat 키는 폐기하고 새로 발급
+- [ ] `/api/scores` 요청 횟수 제한. 지금은 출처와 파일만 검사하므로 공개 배포 전에 필요
+- [x] F2: 전체 삭제 대신 만든 지 1시간이 지난 악보만 삭제. 공식 OpenAPI 명세의 `creationDate` 사용. 실제 Flat 계정으로는 미확인
+- [x] F3~F10 수정(6절)
 - [ ] 새 Route Handler에 크기 제한과 호출 제한 추가
 
 **완료 조건:** 빌드 결과물에 Flat 키가 없고, 1단계에서 실패로 적어 둔 테스트가 모두 통과한다.
@@ -94,12 +97,13 @@
 **완료 조건:** CI 통과, `npm audit`의 심각·높음 0건(남으면 사유 기록), 실제 음원으로 네 모드 수동 확인.
 
 ### 4단계. 리팩토링
-- [ ] API 계층: `lib/api/`에 백엔드·Flat 클라이언트를 모으고 문자열 오류(`"402"`)를 타입 있는 오류로 교체
-- [ ] 스템 정의를 한 파일로 통합(이름, 표시 제목, 악기, 신스, 타악기 여부)
+- [x] API 계층: `lib/api/`에 백엔드·Flat 클라이언트를 모으고 문자열 오류(`"402"`)를 타입 있는 오류로 교체
+- [x] 스템 정의를 한 파일로 통합(이름, 표시 제목, 악기, 신스, 타악기 여부)
 - [ ] 화면 흐름: 흩어진 boolean과 `onExited` 연쇄를 `useReducer` 상태 기계로 교체(`upload → mode → options → separating → editing → exported`)
-- [ ] 변환 루프: `audioStorage` effect 대신 명시적인 큐로 교체. 스템별 `대기·변환 중·완료·실패` 상태와 재시도
+- [x] 변환 루프: `audioStorage` effect 대신 명시적인 큐로 교체. 스템별 `대기·완료·실패` 상태와 재시도
 - [ ] `PianoRoll`(460줄)을 캔버스 그리기, 재생 훅, 화면으로 분리하고 Tone.js 노드 해제
-- [ ] 중복 다운로드 코드와 `utils/cn.ts`, 쓰지 않는 `utils/utils.ts` 정리. `AudioContext`는 전역 이름과 겹치지 않게 변경
+- [x] 중복 다운로드 코드 정리, `AudioContext`를 `useTranscription()`으로 변경
+- [ ] 쓰지 않는 `utils/cn.ts`, `utils/utils.ts` 삭제
 
 **완료 조건:** E2E 테스트의 사용자 동작을 고치지 않고 통과한다.
 
@@ -156,3 +160,20 @@ OpenKapell 커밋 `6025a4b`를 별도 폴더에 복사해 3999번 포트로 띄�
 - [ ] `mergeMidi`는 그대로 두고 OpenKapell로 보낼 때만 트랙 이름을 바꾼다
 - [ ] 같은 이름의 다른 MIDI는 409로 거절되므로 파일 이름에 시각이나 해시를 붙인다
 - [ ] OpenKapell의 보안 장치(`gate.js`)와 `data/`는 고치지 않는다
+
+## 6. 아키텍처 평가와 개편 (2026-12-30)
+
+archify Code Analysis와 코드 대조로 평가했다. 폴더 사이의 의존 방향은 건강했다(오류 0, 경고 2). 문제는 정적 분석에 거의 드러나지 않는 `/audio` 파이프라인의 실행 구조에 있었다.
+
+| 판단 | 근거 | 조치 |
+| --- | --- | --- |
+| 유지: Next 프론트엔드와 Python 백엔드 분리 | 모델 실행은 분 단위에 메모리 수 GB가 들어 웹 서버와 섞을 이유가 없다 | - |
+| 유지: 한 페이지 흐름과 메모리 상태 | 음원이 Blob이라 화면을 나누면 저장 문제부터 생긴다 | 복구는 6단계에서 IndexedDB로 |
+| 변경: React effect가 변환 순서를 제어 | 상태 저장이 다음 변환을 부르고, 재생성할 때는 플래그로 막아야 했다 | `lib/conversionQueue.ts` |
+| 변경: API 함수가 React 상태를 직접 바꿈 | 완료와 실패가 호출자에게 전달되지 않았다 | `lib/api/`가 값이나 `ApiError`를 돌려줌 |
+| 변경: 스템 정보가 세 파일에 흩어짐 | `others`와 `other`가 어긋나도 타입 검사가 못 잡았다 | `lib/stems.ts` |
+| 변경: 악보 게시 실패가 내보내기를 막음 | Flat 키가 없으면 결과 파일도 받을 수 없었다 | 악보 없이 내보내기 |
+
+이 개편을 버전 업그레이드보다 앞당겼다. F3~F10이 구조에서 나온 결함이라, 옛 구조에서 고치면 4단계에서 다시 써야 했기 때문이다.
+
+이어서 F1(키 노출)과 F2(전체 삭제)도 고쳤다. 남은 구조 과제: `onExited` 연쇄로 이어지는 화면 전환, 460줄짜리 `PianoRoll`, 백엔드의 임시 폴더 공유(B1).

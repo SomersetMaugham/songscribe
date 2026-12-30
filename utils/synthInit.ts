@@ -1,3 +1,4 @@
+import { voiceForTitle } from "@/lib/stems";
 import * as Tone from "tone";
 
 export default function synthInit(
@@ -64,23 +65,14 @@ export default function synthInit(
     audioControllerRef.current,
   );
 
-  let defaultSynth: Tone.PolySynth | Tone.Sampler;
-  switch (name) {
-    case "Guitar":
-    case "Other":
-    case "No Vocals":
-      defaultSynth = guitarSample;
-      break;
-    case "Bass":
-      defaultSynth = bassSample;
-      break;
-    case "Piano":
-      defaultSynth = pianoSample;
-      break;
-    case "Vocals":
-    default:
-      defaultSynth = polySynth;
-  }
+  const voices = {
+    guitar: guitarSample,
+    bass: bassSample,
+    piano: pianoSample,
+    synth: polySynth,
+  };
+  const defaultSynth: Tone.PolySynth | Tone.Sampler =
+    voices[voiceForTitle(name)];
 
   return {
     defaultSynth,

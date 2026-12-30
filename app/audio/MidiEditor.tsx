@@ -1,23 +1,19 @@
 "use client";
 
 import {
-  Dispatch,
   FormEventHandler,
   forwardRef,
   MouseEventHandler,
-  SetStateAction,
-  useContext,
-  useEffect,
   useRef,
   useState,
 } from "react";
-import { AudioContext } from "./AudioProvider";
+import { useTranscription } from "./AudioProvider";
 import { useToast } from "@/hooks/use-toast";
-import { createScore } from "@/utils/flat";
-import { convertToMidi } from "@/utils/getMidi";
+import { isScoreLimit, publishScore } from "@/lib/api/flat";
+import { stemInfo } from "@/lib/stems";
 import mergeMidi from "@/utils/mergeMidi";
-import { AudioStorage, midiAdjustments, Stem } from "@/utils/types";
-import { ArrowLeft, ArrowRight, CloudCog } from "lucide-react";
+import { MidiAdjustments as Adjustments } from "@/lib/types";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import AudioMidiVisualizer from "@/components/AudioMidiVisualizer";
 import MidiAdjustments from "@/components/MidiAdjustments";
 import AudioMixer from "@/components/AudioMixer";
@@ -28,28 +24,18 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import sliderFrequencyScaling from "@/utils/sliderFrequencyScaling";
-import { clearScores } from "@/utils/clearScores";
+
+/** 올린 악보의 ID. 악보 없이 내보내면 null이다. */
+export type PublishedScore = { id: string | null };
 
 interface Props {
-  conversionFlag: Dispatch<SetStateAction<boolean>>;
-  isMidiComplete: boolean;
-  setFlatScore: Dispatch<SetStateAction<string | null>>;
-  setShowSheetMusic: Dispatch<SetStateAction<boolean>>;
+  onExport: (score: PublishedScore) => void;
 }
 
 const MidiEditor = forwardRef(
-  (
-    { conversionFlag, isMidiComplete, setFlatScore, setShowSheetMusic }: Props,
-    ref: React.ForwardedRef<HTMLDivElement>,
-  ) => {
-    const {
-      audioStorage,
-      setAudioStorage,
-      audioForm,
-      songName,
-      finalMidiFile,
-      songKey,
-    } = useContext(AudioContext);
+  ({ onExport }: Props, ref: React.ForwardedRef<HTMLDivElement>) => {
+    const { stems, regenerate, audioForm, songName, finalMidiFile, songKey } =
+      useTranscription();
     const [selectedMidi, setSelectedMidi] = useState<number>(0);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pageUpdate, setPageUpdate] = useState(false);
@@ -58,7 +44,6 @@ const MidiEditor = forwardRef(
 
     const midiAdjustments = useRef<HTMLButtonElement>(null);
     const audioControls = useRef<HTMLButtonElement>(null);
-    const message = useRef<string | null>(null);
 
     const [midiVolume, setMidiVolume] = useState(50);
     const [midiPan, setMidiPan] = useState(0);
@@ -78,16 +63,11 @@ const MidiEditor = forwardRef(
       setPan: setAudioPan,
     };
 
-    const storageArray = Object.entries(
-      audioStorage as Record<keyof AudioStorage, Stem>,
-    );
-    const key = storageArray[selectedMidi][0];
-    const isDrums = key === "drums";
-    const isLastKey = selectedMidi === storageArray.length - 1;
+    const stem = stems[selectedMidi];
+    const isDrums = stem.name === "drums";
+    const isLastKey = selectedMidi === stems.length - 1;
     const isFirstKey = selectedMidi === 0;
-    const stem = (audioStorage as Record<keyof AudioStorage, Stem>)[
-      key as keyof AudioStorage
-    ];
+    const isMidiComplete = stems.every(({ midi }) => midi.status === "ready");
 
     const handleOpen: MouseEventHandler<HTMLButtonElement> = (_event) => {
       setTimeout(() => {
@@ -97,26 +77,11 @@ const MidiEditor = forwardRef(
       }, 50);
     };
 
-    const handleRegenerateMidi: FormEventHandler<HTMLFormElement> = async (
-      e,
-    ) => {
+    const handleRegenerateMidi: FormEventHandler<HTMLFormElement> = (e) => {
       e.preventDefault();
-      conversionFlag(true);
-
-      setAudioStorage((prev) => {
-        if (!prev) return prev;
-        const updatedStorage: AudioStorage = { ...prev };
-        const name = stem.name;
-        updatedStorage[name] = {
-          ...updatedStorage[name],
-          midiBlob: null,
-        };
-
-        return updatedStorage;
-      });
 
       const formData = new FormData(e.currentTarget);
-      const adjustments: midiAdjustments = {
+      const adjustments: Adjustments = {
         onset_threshold: formData.get("note_segmentation") as string,
         frame_threshold: formData.get("confidence_threshold") as string,
         minimum_note_length: formData.get("minimum_note_length") as string,
@@ -136,117 +101,60 @@ const MidiEditor = forwardRef(
         adjustments.minimum_frequency = minFreq.toString();
       }
 
-      const newMidi = await convertToMidi(
-        stem,
-        audioForm.tempo as number,
-        false,
-        adjustments,
-      );
-
-      setAudioStorage((prev) => {
-        if (!prev) return prev;
-        const updatedStorage: AudioStorage = { ...prev };
-        const name = stem.name;
-        updatedStorage[name] = {
-          ...updatedStorage[name],
-          midiBlob: newMidi,
-        };
-
-        return updatedStorage;
-      });
-      conversionFlag(false);
+      regenerate(stem, adjustments);
     };
 
     const startMerge = async () => {
       setIsSubmitting(true);
-      message.current = null;
-      if (!audioStorage) {
-        message.current = "No audio tracks to merge.";
-        setIsSubmitting(false);
-        return;
-      }
-
       try {
-        const names = Object.keys(audioStorage);
         const midiFiles = await Promise.all(
-          Object.entries(audioStorage as Record<keyof AudioStorage, Stem>).map(
-            async ([_, stem]) => {
-              const stemMidi = stem.midiBlob as Blob;
-              return (await stemMidi.arrayBuffer()) as ArrayBuffer;
-            },
-          ),
+          stems.map(({ name, midi }) => {
+            if (midi.status !== "ready") throw new Error(`${name} has no midi`);
+            return midi.blob.arrayBuffer();
+          }),
         );
-
         const { combinedMidiBuffer, key } = await mergeMidi(
           midiFiles,
           audioForm.tempo as number,
-          names,
+          stems.map(({ name }) => name),
           songName.current,
         );
         finalMidiFile.current = combinedMidiBuffer;
         songKey.current = key;
-        const blob = new Blob([finalMidiFile.current], {
-          type: "application/octet-stream",
-        });
-
-        // First attempt to create score
-        try {
-          const response = await createScore(blob, songName.current);
-          setFlatScore(response.id);
-          setShowSheetMusic(true);
-        } catch (error: any) {
-          if (error.message === "402") {
-            try {
-              const baseUrl = window.location.origin;
-              const cleared = await clearScores(baseUrl);
-              if (!cleared) throw new Error("Failed to clear scores");
-
-              // Wait a moment for deletion to complete
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-
-              // Second attempt to create score
-              try {
-                const retryResponse = await createScore(blob, songName.current);
-                setFlatScore(retryResponse.id);
-                setShowSheetMusic(true);
-              } catch (retryError: any) {
-                if (retryError.message === "402") {
-                  message.current =
-                    "Score limit reached. Please try again tomorrow.";
-                  setShowSheetMusic(false);
-                  setFlatScore("error-402");
-                } else {
-                  throw retryError;
-                }
-              }
-            } catch (cronError) {
-              console.error("Failed to clear scores:", cronError);
-              message.current =
-                "Score limit reached. Please try again tomorrow.";
-              setShowSheetMusic(false);
-              setFlatScore("error-402");
-            }
-          } else {
-            throw error;
-          }
-        }
-      } catch (error: any) {
-        message.current = "Failed to merge midi files.";
-        console.error(message.current);
-      } finally {
+      } catch (error) {
+        console.error("Failed to merge midi files:", error);
+        showExportError("Failed to merge midi files.");
         setIsSubmitting(false);
+        return;
       }
+
+      // 악보를 못 올려도 MIDI와 음원은 받을 수 있어야 하므로 내보내기 화면으로 간다
+      try {
+        const id = await publishScore(
+          new Blob([finalMidiFile.current], {
+            type: "application/octet-stream",
+          }),
+          songName.current,
+        );
+        onExport({ id });
+      } catch (error) {
+        console.error("Failed to publish the score:", error);
+        showExportError(
+          isScoreLimit(error)
+            ? "Score limit reached. Please try again tomorrow."
+            : "Failed to create the sheet music. You can still download your files.",
+        );
+        onExport({ id: null });
+      }
+      setIsSubmitting(false);
     };
 
-    useEffect(() => {
-      if (message.current) {
-        toast({
-          variant: "destructive",
-          title: "Whoops! Error Creating Score",
-          description: message.current,
-        });
-      }
-    }, [message.current]);
+    const showExportError = (description: string) =>
+      toast({
+        variant: "destructive",
+        title: "Whoops! Error Creating Score",
+        description,
+      });
 
     return (
       <div
@@ -254,9 +162,12 @@ const MidiEditor = forwardRef(
         className="flex w-full flex-col items-start justify-center max-xl:max-w-[800px] xl:flex-row xl:space-x-12"
       >
         <AudioMidiVisualizer
-          name={stem.name}
+          name={stemInfo(stem.name).title}
           audioBlob={stem.audioBlob}
-          midiFile={stem.midiBlob as Blob}
+          midiFile={stem.midi.status === "ready" ? stem.midi.blob : null}
+          onRetry={
+            stem.midi.status === "failed" ? () => regenerate(stem) : undefined
+          }
           controls={[midiControls, originalAudioControls]}
           pageUpdate={pageUpdate}
         />
@@ -333,7 +244,7 @@ const MidiEditor = forwardRef(
                   value="export"
                   aria-disabled={!isMidiComplete}
                   onClick={() => {
-                    if (!isMidiComplete) return;
+                    if (!isMidiComplete || isSubmitting) return;
                     setPageUpdate(!pageUpdate);
                     startMerge();
                   }}

@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Dispatch, SetStateAction, useContext } from "react";
-import { AudioContext } from "@/app/audio/AudioProvider";
+import { Dispatch, SetStateAction } from "react";
+import { useTranscription } from "@/app/audio/AudioProvider";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -27,7 +27,7 @@ export default function AudioPart3({
 }: {
   setIsPart3Visible: Dispatch<SetStateAction<boolean>>;
 }) {
-  const { audioForm, setAudioForm } = useContext(AudioContext);
+  const { audioForm, setAudioForm } = useTranscription();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {},

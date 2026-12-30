@@ -1,20 +1,21 @@
 "use client";
-import { forwardRef, useContext } from "react";
-import { AudioContext } from "./AudioProvider";
+import { forwardRef } from "react";
+import { useTranscription } from "./AudioProvider";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { AudioStorage, Stem } from "@/utils/types";
+import { stemInfo } from "@/lib/stems";
+import { downloadBlob } from "@/utils/downloadBlob";
 import { Download, Undo } from "lucide-react";
 import { zipAllParts } from "@/utils/zipAll";
 
 const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
   ({ showSheetMusic = true }, ref) => {
-    const { audioStorage, audioForm, songName, songKey, finalMidiFile } =
-      useContext(AudioContext);
+    const { stems, audioForm, songName, songKey, finalMidiFile } =
+      useTranscription();
 
     return (
       <div className="flex w-full flex-col items-start justify-center max-xl:max-w-[800px] xl:flex-row xl:space-x-12">
@@ -26,8 +27,7 @@ const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
         ) : (
           <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg dark:shadow-stone-950 xl:h-[565.6px]">
             <p className="text-lg text-card-foreground">
-              Sheet music viewer unavailable. Please try again at the start of
-              the next hour.
+              Sheet music viewer unavailable. You can still download your files.
             </p>
           </div>
         )}
@@ -50,17 +50,14 @@ const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
                     <li>Final Score Midi</li>
                     <Download
                       className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                      onClick={() => {
-                        const midiBlob = new Blob([finalMidiFile.current!], {
-                          type: "audio/midi",
-                        });
-                        const url = URL.createObjectURL(midiBlob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `${songName.current}.mid`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      }}
+                      onClick={() =>
+                        downloadBlob(
+                          new Blob([finalMidiFile.current!], {
+                            type: "audio/midi",
+                          }),
+                          `${songName.current}.mid`,
+                        )
+                      }
                     />
                   </span>
                   {audioForm.audio_link && (
@@ -68,16 +65,12 @@ const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
                       <li>Original Audio</li>
                       <Download
                         className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                        onClick={() => {
-                          const url = URL.createObjectURL(
+                        onClick={() =>
+                          downloadBlob(
                             audioForm.audio_file!,
-                          );
-                          const a = document.createElement("a");
-                          a.href = url;
-                          a.download = `${songName.current}.mp3`;
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        }}
+                            `${songName.current}.mp3`,
+                          )
+                        }
                       />
                     </span>
                   )}
@@ -85,9 +78,7 @@ const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
                     <li>Midi and Audio for Each Instrument</li>
                     <Download
                       className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                      onClick={() =>
-                        zipAllParts(audioStorage!, songName.current)
-                      }
+                      onClick={() => zipAllParts(stems, songName.current)}
                     />
                   </span>
                   <br />
@@ -103,30 +94,17 @@ const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
               </AccordionTrigger>
               <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
                 <ol>
-                  {Object.entries(
-                    audioStorage as Record<keyof AudioStorage, Stem>,
-                  ).map(([key, stem]) => {
-                    if (!stem.midiBlob) return;
-
-                    let name = key.split("_").join(" ");
-                    name = name.replace(/\b\w/g, (char) => char.toUpperCase());
-
+                  {stems.map(({ name, midi }) => {
+                    if (midi.status !== "ready") return;
                     return (
                       <span
-                        key={key}
+                        key={name}
                         className="mb-2 flex items-center justify-between space-x-4"
                       >
-                        <li>{name}</li>
+                        <li>{stemInfo(name).title}</li>
                         <Download
                           className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                          onClick={() => {
-                            const url = URL.createObjectURL(stem.midiBlob!);
-                            const a = document.createElement("a");
-                            a.href = url;
-                            a.download = `${stem.name}.mid`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                          }}
+                          onClick={() => downloadBlob(midi.blob, `${name}.mid`)}
                         />
                       </span>
                     );
@@ -143,30 +121,16 @@ const ExportView = forwardRef<HTMLDivElement, { showSheetMusic?: boolean }>(
               </AccordionTrigger>
               <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
                 <ol>
-                  {Object.entries(
-                    audioStorage as Record<keyof AudioStorage, Stem>,
-                  ).map(([key, stem]) => {
-                    if (!stem.audioBlob) return;
-
-                    let name = key.split("_").join(" ");
-                    name = name.replace(/\b\w/g, (char) => char.toUpperCase());
-
+                  {stems.map(({ name, audioBlob }) => {
                     return (
                       <span
-                        key={key}
+                        key={name}
                         className="mb-2 flex items-center justify-between space-x-4"
                       >
-                        <li>{name}</li>
+                        <li>{stemInfo(name).title}</li>
                         <Download
                           className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                          onClick={() => {
-                            const url = URL.createObjectURL(stem.audioBlob!);
-                            const a = document.createElement("a");
-                            a.href = url;
-                            a.download = `${stem.name}.mp3`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                          }}
+                          onClick={() => downloadBlob(audioBlob, `${name}.mp3`)}
                         />
                       </span>
                     );

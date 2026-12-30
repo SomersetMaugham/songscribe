@@ -1,6 +1,6 @@
 import Bass from "@/components/Bass";
 import { AudioLines, Drum, Guitar, MicVocal, Piano } from "lucide-react";
-import type { SeparationMode } from "@/utils/types";
+import type { SeparationMode } from "@/lib/types";
 import { forwardRef } from "react";
 
 const iconMap = {

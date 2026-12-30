@@ -1,53 +1,28 @@
 "use client";
 
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CSSTransition } from "react-transition-group";
-import { AudioContext } from "./AudioProvider";
 import AudioForm from "./AudioForm";
-import handleMidiConversion from "@/utils/getMidi";
-import MidiEditor from "./MidiEditor";
+import MidiEditor, { PublishedScore } from "./MidiEditor";
 import ExportView from "./ExportView";
 
 export default function Page() {
-  const { audioForm, audioStorage, setAudioStorage } = useContext(AudioContext);
-  const [flatScore, setFlatScore] = useState<string | null>(null);
+  const [score, setScore] = useState<PublishedScore | null>(null);
   const [formComplete, setFormComplete] = useState(false);
-  const [isConverting, setIsConverting] = useState(false);
-  const [isMidiComplete, setIsMidiComplete] = useState(false);
   const [isEditingComplete, setIsEditingComplete] = useState(false);
-  const [showSheetMusic, setShowSheetMusic] = useState(true);
   const flatRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
-
-  // Convert to Midi
-  useEffect(() => {
-    if (isConverting) {
-      setIsMidiComplete(false);
-      return;
-    }
-    handleMidiConversion(
-      audioStorage,
-      setAudioStorage,
-      audioForm.tempo as number,
-    ).then((isComplete) => {
-      if (isComplete) {
-        setIsMidiComplete(true);
-      }
-    });
-  }, [audioStorage]);
 
   // Create Flat Score
   useEffect(() => {
     const container = flatRef.current;
-    if (!container || !flatScore) return;
-
-    // Don't try to create embed for error state
-    if (flatScore === "error-402") return;
+    if (!container || !score?.id) return;
+    const { id } = score;
 
     import("flat-embed")
       .then(({ default: Embed }) => {
         new Embed(container, {
-          score: flatScore,
+          score: id,
           embedParams: {
             appId: process.env.NEXT_PUBLIC_FLAT_APP_ID,
             themePrimary: "#eab308",
@@ -59,7 +34,7 @@ export default function Page() {
       .catch((error) => {
         console.error("Failed to load flat-embed:", error);
       });
-  }, [flatScore, isEditingComplete]);
+  }, [score, isEditingComplete]);
 
   // Warn user before leaving the page
   useEffect(() => {
@@ -82,20 +57,14 @@ export default function Page() {
       {!formComplete && <AudioForm setFormComplete={setFormComplete} />}
       <CSSTransition
         nodeRef={editorRef}
-        in={formComplete && !flatScore}
+        in={formComplete && !score}
         timeout={700}
         classNames="fade"
         onExited={() => setIsEditingComplete(true)}
         appear
         unmountOnExit
       >
-        <MidiEditor
-          ref={editorRef}
-          conversionFlag={setIsConverting}
-          isMidiComplete={isMidiComplete}
-          setFlatScore={setFlatScore}
-          setShowSheetMusic={setShowSheetMusic}
-        />
+        <MidiEditor ref={editorRef} onExport={setScore} />
       </CSSTransition>
       <CSSTransition
         nodeRef={flatRef}
@@ -104,7 +73,7 @@ export default function Page() {
         classNames="fade"
         unmountOnExit
       >
-        <ExportView ref={flatRef} showSheetMusic={showSheetMusic} />
+        <ExportView ref={flatRef} showSheetMusic={Boolean(score?.id)} />
       </CSSTransition>
     </div>
   );

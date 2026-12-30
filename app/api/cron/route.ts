@@ -1,72 +1,22 @@
+import { deleteExpiredScores } from "@/lib/server/flat";
 import { NextResponse } from "next/server";
 
+/** 수명이 지난 Flat 악보를 지운다. vercel.json의 일정이 부른다. */
 export async function GET(request: Request) {
-  if (
-    request.headers.get("Authorization") !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || request.headers.get("Authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    // Fetch all scores
-    const getScoresUrl = `https://api.flat.io/v2/collections/app/scores`;
-    const response = await fetch(getScoresUrl, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${process.env.NEXT_PUBLIC_FLAT_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      console.error("Failed to get scores:", await response.json());
-      return NextResponse.json(
-        { error: "Failed to get scores" },
-        { status: 500 },
-      );
-    }
-
-    const scores = await response.json();
-
-    // Check if there are any scores to delete
-    if (!scores || scores.length === 0) {
-      return NextResponse.json({ ok: true, message: "No scores to delete" });
-    }
-
-    // Delete each score
-    for (const score of scores) {
-      const deleteScoreUrl = `https://api.flat.io/v2/scores/${score.id}`;
-
-      try {
-        const deleteResponse = await fetch(deleteScoreUrl, {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${process.env.NEXT_PUBLIC_FLAT_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!deleteResponse.ok) {
-          console.error(
-            `Failed to delete score ${score.id}:`,
-            await deleteResponse.text(),
-          );
-        } else {
-          console.log(`Successfully deleted score: ${score.id}`);
-        }
-      } catch (deleteError) {
-        console.error(`Error deleting score ${score.id}:`, deleteError);
-      }
-    }
-
     return NextResponse.json({
       ok: true,
-      message: "Scores deleted successfully",
+      deleted: await deleteExpiredScores(),
     });
   } catch (error) {
-    console.error("Error fetching or deleting scores:", error);
+    console.error("Failed to delete expired scores:", error);
     return NextResponse.json(
-      { error: "An error occurred while processing scores" },
+      { error: "Failed to delete expired scores" },
       { status: 500 },
     );
   }
