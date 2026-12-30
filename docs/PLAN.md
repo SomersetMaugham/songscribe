@@ -106,7 +106,7 @@
 
 - [x] API 계층: `lib/api/`에 백엔드·Flat 클라이언트를 모으고 문자열 오류(`"402"`)를 타입 있는 오류로 교체
 - [x] 스템 정의를 한 파일로 통합(이름, 표시 제목, 악기, 신스, 타악기 여부)
-- [ ] 화면 흐름: 흩어진 boolean과 `onExited` 연쇄를 `useReducer` 상태 기계로 교체(`upload → mode → options → separating → editing → exported`)
+- [x] 화면 흐름: 흩어진 boolean과 `onExited` 연쇄를 `useReducer` 상태 기계로 교체(`upload → mode → options → separating → editing → exported`)
 - [x] 변환 루프: `audioStorage` effect 대신 명시적인 큐로 교체. 스템별 `대기·완료·실패` 상태와 재시도
 - [x] `PianoRoll`(460줄)을 캔버스 그리기, 재생 훅, 화면으로 분리하고 Tone.js 노드 해제
 - [x] 중복 다운로드 코드 정리, `AudioContext`를 `useTranscription()`으로 변경
@@ -187,7 +187,7 @@ archify Code Analysis와 코드 대조로 평가했다. 폴더 사이의 의존 
 
 이 개편을 버전 업그레이드보다 앞당겼다. F3~F10이 구조에서 나온 결함이라, 옛 구조에서 고치면 4단계에서 다시 써야 했기 때문이다.
 
-이어서 F1(키 노출)과 F2(전체 삭제)도 고쳤다. 남은 구조 과제: `onExited` 연쇄로 이어지는 화면 전환, 460줄짜리 `PianoRoll`, 백엔드의 임시 폴더 공유(B1).
+이어서 F1(키 노출)과 F2(전체 삭제)도 고쳤다. 남은 구조 과제: 백엔드의 임시 폴더 공유(B1). `onExited` 연쇄와 460줄짜리 `PianoRoll`은 4단계에서 정리했다.
 
 ## 7. Flat.io 제거 (2026-12-30)
 

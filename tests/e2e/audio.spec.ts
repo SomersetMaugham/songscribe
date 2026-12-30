@@ -53,13 +53,15 @@ async function requests(page: Page, path: string): Promise<Logged[]> {
 
 const conversions = (page: Page) => requests(page, "/audio-to-midi");
 
-async function submitSong(page: Page, mode: string) {
+async function submitSong(page: Page, mode: string, { clicks = 1 } = {}) {
   await page.goto("/audio");
   await page.locator('input[type="file"]').setInputFiles(SONG);
   await page.getByText(mode, { exact: true }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Tempo").fill("120");
-  await page.getByRole("button", { name: "Transcribe" }).click();
+  await page
+    .getByRole("button", { name: "Transcribe" })
+    .click({ clickCount: clicks });
 }
 
 test("Full Band: 악보를 만들고 재생·표시·PDF·MusicXML을 내려받는다", async ({
@@ -465,4 +467,53 @@ test("홈: 데모를 재생하다 떠나면 MIDI도 멈춘다", async ({ page })
     .click();
   await page.waitForURL("**/audio");
   await expectNoNewNotes(page, midiNotes);
+});
+
+test("Transcribe를 연달아 눌러도 한 번만 분리한다", async ({ page }) => {
+  await resetBackend(page);
+  await submitSong(page, "Duet", { clicks: 3 });
+  await expect(page.getByRole("heading", { name: "Vocals" })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await requests(page, "/split-audio")).toHaveLength(1);
+});
+
+test("분리에 실패한 뒤 다른 모드로 다시 제출할 수 있다", async ({ page }) => {
+  await resetBackend(page, { "/split-audio": [500] });
+  await submitSong(page, "Duet");
+  await expect(
+    page.getByText("Upload the song you want to transcribe"),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.locator('input[type="file"]').setInputFiles(SONG);
+  await page.getByText("Solo", { exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  // 앞서 넣은 값은 남아 있지 않다
+  await expect(page.getByLabel("Tempo")).toHaveValue("");
+  await page.getByLabel("Tempo").fill("90");
+  await page.getByRole("button", { name: "Transcribe" }).click();
+  await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect((await conversions(page))[0].form.tempo).toBe("90");
+});
+
+test("분리를 기다리다 화면을 떠나면 MIDI 변환을 시작하지 않는다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/split-audio", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await submitSong(page, "Duet");
+  await expect(page.getByText("Loading")).toBeVisible();
+  await page.locator('footer a[href="/"]').first().click();
+  await expect(page).toHaveURL("/");
+  const answered = page.waitForResponse("**/split-audio");
+  release();
+  await answered;
+  await page.waitForTimeout(1000);
+  expect(await conversions(page)).toHaveLength(0);
 });

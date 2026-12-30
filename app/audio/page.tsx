@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { CSSTransition } from "react-transition-group";
+import React, { useEffect, useRef } from "react";
+import { CSSTransition, SwitchTransition } from "react-transition-group";
+import { useTranscription } from "./AudioProvider";
 import AudioForm from "./AudioForm";
 import MidiEditor from "./MidiEditor";
 import ExportView from "./ExportView";
 
 export default function Page() {
-  const [exported, setExported] = useState(false);
-  const [formComplete, setFormComplete] = useState(false);
-  const [isEditingComplete, setIsEditingComplete] = useState(false);
-  const exportRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<HTMLDivElement>(null);
+  const { step } = useTranscription();
+  const screenRef = useRef<HTMLDivElement>(null);
 
   // Warn user before leaving the page
   useEffect(() => {
@@ -26,32 +24,33 @@ export default function Page() {
     };
   }, []);
 
+  const renderScreen = () => {
+    switch (step) {
+      case "editing":
+        return <MidiEditor ref={screenRef} />;
+      case "exported":
+        return <ExportView ref={screenRef} />;
+      default:
+        return <AudioForm ref={screenRef} step={step} />;
+    }
+  };
+
   return (
     <div
       className="flex w-full max-w-[1200px] flex-col items-center justify-around px-8 pb-5 sm:px-20 xl:px-0"
       id="resize container"
     >
-      {!formComplete && <AudioForm setFormComplete={setFormComplete} />}
-      <CSSTransition
-        nodeRef={editorRef}
-        in={formComplete && !exported}
-        timeout={700}
-        classNames="fade"
-        onExited={() => setIsEditingComplete(true)}
-        appear
-        unmountOnExit
-      >
-        <MidiEditor ref={editorRef} onExport={() => setExported(true)} />
-      </CSSTransition>
-      <CSSTransition
-        nodeRef={exportRef}
-        in={isEditingComplete}
-        timeout={700}
-        classNames="fade"
-        unmountOnExit
-      >
-        <ExportView ref={exportRef} />
-      </CSSTransition>
+      {/* 이전 화면이 다 사라진 뒤에 새 화면이 나타난다. 둘이 함께 있지 않아 ref는 하나면 된다 */}
+      <SwitchTransition mode="out-in">
+        <CSSTransition
+          key={step}
+          nodeRef={screenRef}
+          timeout={700}
+          classNames="fade"
+        >
+          {renderScreen()}
+        </CSSTransition>
+      </SwitchTransition>
     </div>
   );
 }

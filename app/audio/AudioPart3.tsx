@@ -2,8 +2,7 @@
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Dispatch, SetStateAction } from "react";
-import { useTranscription } from "@/app/audio/AudioProvider";
+import type { Options } from "@/app/audio/audioFlow";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -28,24 +27,14 @@ const formSchema = z.object({
 });
 
 export default function AudioPart3({
-  setIsPart3Visible,
+  onSubmit,
 }: {
-  setIsPart3Visible: Dispatch<SetStateAction<boolean>>;
+  onSubmit: (options: Options) => void;
 }) {
-  const { audioForm, setAudioForm } = useTranscription();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {},
   });
-
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    const tempo = values.tempo;
-    const start_time = values.start_time;
-    const end_time = values.end_time;
-
-    setAudioForm({ ...audioForm, tempo, start_time, end_time });
-    setIsPart3Visible(false);
-  }
 
   return (
     <Form {...form}>
