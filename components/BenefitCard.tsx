@@ -26,11 +26,11 @@ export default function BenefitCard({
       id={id !== "" ? id : undefined}
       className={`mt-16 h-[35vh] max-w-[650px] border-0 bg-transparent lg:h-[80vh] ${classname}`}
     >
-      <CardHeader className="flex flex-col-reverse">
-        <CardTitle className="font-heading mt-2 text-2xl font-semibold leading-tight text-foreground sm:text-3xl xl:text-4xl">
+      <CardHeader className="flex flex-col-reverse space-y-0">
+        <CardTitle className="font-heading mt-2 text-2xl font-semibold text-foreground max-sm:leading-tight sm:text-3xl xl:text-4xl">
           {title}
         </CardTitle>
-        <CardDescription className="font-heading text-base font-bold leading-normal text-yellow-600 dark:text-yellow-500 sm:text-lg xl:text-xl">
+        <CardDescription className="font-heading mt-1.5 text-base font-bold text-yellow-600 sm:text-lg xl:text-xl dark:text-yellow-500">
           {subtitle}
         </CardDescription>
       </CardHeader>

@@ -155,7 +155,7 @@ export default function AudioMidiVisualizer({
             {onRetry ? (
               <div
                 role="alert"
-                className="flex h-[300px] flex-col items-center justify-center gap-4 rounded-2xl bg-accent text-card-foreground shadow-lg dark:shadow-stone-950 xl:h-[400px]"
+                className="flex h-[300px] flex-col items-center justify-center gap-4 rounded-2xl bg-accent text-card-foreground shadow-lg xl:h-[400px] dark:shadow-stone-950"
               >
                 Failed to generate Midi.
                 <Button
@@ -167,7 +167,7 @@ export default function AudioMidiVisualizer({
                 </Button>
               </div>
             ) : (
-              <Skeleton className="flex h-[300px] items-center justify-center rounded-2xl bg-accent text-card-foreground shadow-lg dark:shadow-stone-950 xl:h-[400px]">
+              <Skeleton className="flex h-[300px] items-center justify-center rounded-2xl bg-accent text-card-foreground shadow-lg xl:h-[400px] dark:shadow-stone-950">
                 Generating Midi...
               </Skeleton>
             )}

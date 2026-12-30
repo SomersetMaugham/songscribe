@@ -95,7 +95,7 @@
 3. [x] Next 16 + React 19. 화면 32장 비교, 개발 서버와 실제 백엔드(Small Band 15초)로 확인. `next dev`가 `AGENTS.md`에 에이전트 지시문을 써넣는 기능은 `next.config.js`에서 껐다
    - [x] 1단계에서 남긴 React Hook 지적 26건 수정. 예외 파일(`eslint-suppressions.json`)은 삭제
 4. [x] TypeScript 6. 7은 `typescript-eslint`가 지원할 때 결정한다(8.79는 6.1 미만만 지원)
-5. [ ] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`는 제거하고 화면별 스크린샷 비교
+5. [x] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`와 `tailwind.config.ts`는 제거하고 설정을 `app/globals.css`로 옮겼다. 세 화면 폭과 두 테마의 스크린샷으로 비교
 6. [x] zod 4 + `@hookform/resolvers` 7. `npm audit` 0건
 7. [ ] wavesurfer 8: `normalize` 동작이 바뀌었다는 보고가 있으니 공식 릴리스 노트와 파형 모양 확인
 8. [ ] motion 15, lucide-react 1, `@studio-freight/lenis` → `lenis`

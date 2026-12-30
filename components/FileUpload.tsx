@@ -37,7 +37,7 @@ export default function FileUpload({ setFile }: Props) {
       onDragOver={handleDragOver}
       onDrop={handleDrop}
       onClick={handleBrowseClick}
-      className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-lg border-[4px] border-dashed border-border bg-input px-5 py-12"
+      className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-lg border-4 border-dashed border-border bg-input px-5 py-12"
     >
       <Input
         type="file"
@@ -53,7 +53,7 @@ export default function FileUpload({ setFile }: Props) {
         height={64}
         className="size-16 dark:opacity-30 dark:saturate-200"
       />
-      <p className="select-none text-sm text-muted-foreground lg:text-base">
+      <p className="text-sm text-muted-foreground select-none lg:text-base">
         Drag files here or{" "}
         <span className="cursor-pointer font-semibold text-yellow-600 dark:text-yellow-700">
           browse

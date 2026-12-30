@@ -90,7 +90,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
           midi={finalMidiFile.current!}
         />
       ) : (
-        <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg dark:shadow-stone-950 xl:h-[565.6px]">
+        <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg xl:h-[565.6px] dark:shadow-stone-950">
           <p className="text-lg text-card-foreground">
             {scoreState.status === "loading"
               ? "Creating sheet music..."
@@ -101,7 +101,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
       <Accordion
         type="single"
         orientation="horizontal"
-        className="flex w-full flex-col justify-between max-xl:ml-0 max-xl:mt-8 xl:h-[565.6px] xl:max-w-[300px]"
+        className="flex w-full flex-col justify-between max-xl:mt-8 max-xl:ml-0 xl:h-[565.6px] xl:max-w-[300px]"
         collapsible
       >
         <div
@@ -179,7 +179,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
                   />
                 </span>
                 <br />
-                <li className="italic text-card-foreground">
+                <li className="text-card-foreground italic">
                   {songKey.current}, {audioForm.tempo} BPM
                 </li>
               </ol>

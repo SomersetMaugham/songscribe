@@ -23,7 +23,7 @@ export default function AudioMixer({ name, controls }: Props) {
       <Label htmlFor={htmlName} className="font-heading mt-4 font-bold">
         {name}
       </Label>
-      <p className="w-14 select-none text-center text-card-foreground">
+      <p className="w-14 text-center text-card-foreground select-none">
         {volume}
       </p>
       <Slider

@@ -33,7 +33,7 @@ const Slider = React.forwardRef<
       <SliderPrimitive.Range
         className={cn(
           // Custom Range styles from your second component
-          "absolute h-full from-pink-300 to-pink-500 data-[orientation='horizontal']:bg-gradient-to-r data-[orientation='vertical']:bg-gradient-to-t dark:to-pink-400",
+          "absolute h-full from-pink-300 to-pink-500 data-[orientation='horizontal']:bg-linear-to-r data-[orientation='vertical']:bg-linear-to-t dark:to-pink-400",
           "data-[orientation='horizontal']:h-full",
           "data-[orientation='vertical']:w-full",
         )}
@@ -44,7 +44,7 @@ const Slider = React.forwardRef<
         // Custom Thumb styles from your second component
         "block h-5 w-5 rounded-full border-2 border-pink-500 dark:border-pink-400",
         "bg-background ring-offset-background transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden",
         "disabled:pointer-events-none disabled:opacity-50",
       )}
     />
