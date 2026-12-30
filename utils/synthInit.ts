@@ -1,4 +1,4 @@
-import { Voice, voiceForTitle } from "@/lib/stems";
+import { Voice } from "@/lib/stems";
 import * as Tone from "tone";
 import { DrumSynths } from "./triggerNote";
 
@@ -57,16 +57,5 @@ export function createDrumSynths(destination: Tone.ToneAudioNode): DrumSynths {
     snareSynth: new Tone.Player("/audio/snare-sample.mp3").connect(destination),
     hihatSynth: new Tone.Player("/audio/hihat-sample.mp3").connect(destination),
     crashSynth: new Tone.Player("/audio/crash-sample.wav").connect(destination),
-  };
-}
-
-export default function synthInit(
-  audioControllerRef: React.MutableRefObject<Tone.PanVol>,
-  name: string,
-) {
-  const destination = audioControllerRef.current;
-  return {
-    defaultSynth: createVoiceSynth(voiceForTitle(name), destination),
-    ...createDrumSynths(destination),
   };
 }

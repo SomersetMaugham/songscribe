@@ -45,7 +45,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 1. **입력** (`AudioForm` → `AudioPart1~3`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120).
 2. **분리** (`separate()`): Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
 3. **MIDI 변환** (`startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않는다. 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
-4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다.
+4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다. `PianoRoll`은 화면만 맡고, 그리기는 `utils/drawPianoRoll.ts`, 소리는 `hooks/use-roll-player.ts`(→ `utils/rollPlayer.ts`)가 맡는다. Transport는 악보 재생과 함께 쓰는 전역 하나라서, 자기가 시작한 재생만 멈춰야 한다.
 5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `ExportView` → `lib/score/engraver.ts` → `SheetMusic`): 스템 MIDI를 합치고 악보를 만들어 보여 준다. 재생, PDF, MusicXML도 여기서 나온다. 악보 만들기에 실패해도 MIDI와 음원은 받을 수 있다.
 
 ### 악보 만들기
@@ -64,4 +64,3 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 - `MidiSlider`의 `name`은 `MidiEditor`가 읽는 FormData 키(`note_segmentation` 등)로 이어진다. 주파수 슬라이더의 값은 Hz가 아니라 `utils/sliderFrequencyScaling.ts` 배열의 인덱스다.
 - MIDI 파싱에는 `@tonejs/midi`가 아니라 `tonejs-midi-fix`를 쓴다.
 - Tailwind 4라서 설정 파일이 없다. 테마와 직접 만든 클래스는 `app/globals.css`에 있다. `space-y-*`를 쓰는 부모의 자식에 `mt-*`를 주면 두 간격이 더해진다.
-- `cn`은 `@/lib/utils`에서 가져온다(shadcn/ui 설정 기준). `utils/cn.ts`는 쓰이지 않는 중복이다.

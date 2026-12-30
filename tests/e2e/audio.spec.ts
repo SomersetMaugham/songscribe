@@ -394,3 +394,75 @@ test("편집: 스템을 빠르게 넘겨도 마지막 스템의 음원이 남는
     .toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
+
+/** 울린 MIDI 음의 수를 센다. 원본 음원은 미디어 요소로 재생하므로 빠진다. */
+async function countMidiNotes(page: Page) {
+  await page.addInitScript(() => {
+    let count = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      // Tone.js가 내부에서 쓰는 아주 짧은 버퍼는 뺀다
+      if (this.buffer && this.buffer.duration > 0.05) count++;
+      return start.apply(this, args);
+    };
+    Object.assign(window, { midiNoteCount: () => count });
+  });
+  return () =>
+    page.evaluate(() =>
+      (window as unknown as { midiNoteCount: () => number }).midiNoteCount(),
+    );
+}
+
+async function expectNoNewNotes(page: Page, midiNotes: () => Promise<number>) {
+  // 멈추기 직전에 예약된 음은 이미 시작됐을 수 있어 잠깐 뒤부터 센다
+  await page.waitForTimeout(300);
+  const before = await midiNotes();
+  await page.waitForTimeout(1500);
+  expect(await midiNotes()).toBe(before);
+}
+
+test("편집: 곡이 끝나면 MIDI도 멈추고, 다시 재생하면 받아 둔 샘플로 소리가 난다", async ({
+  page,
+}) => {
+  const midiNotes = await countMidiNotes(page);
+  const samples: string[] = [];
+  page.on("request", (request) => {
+    if (/\/audio\/.*sample/.test(request.url())) samples.push(request.url());
+  });
+  await resetBackend(page);
+  await submitSong(page, "Full Band");
+  await expect(page.getByText("Audio Controls")).toBeVisible({
+    timeout: 20_000,
+  });
+  // 드럼. MIDI가 음원보다 길다
+  await page.getByText("Next", { exact: true }).click();
+  const play = page.locator("button:has(svg.lucide-circle-play)");
+  const pause = page.locator("button:has(svg.lucide-circle-pause)");
+
+  await expect(play).toBeVisible({ timeout: 20_000 });
+  await play.click();
+  await expect(pause).toBeVisible();
+  await expect.poll(midiNotes).toBeGreaterThan(0);
+  await expect(play).toBeVisible({ timeout: 20_000 });
+  await expectNoNewNotes(page, midiNotes);
+
+  samples.length = 0;
+  const before = await midiNotes();
+  await play.click();
+  await expect.poll(midiNotes).toBeGreaterThan(before);
+  expect(samples).toEqual([]);
+});
+
+test("홈: 데모를 재생하다 떠나면 MIDI도 멈춘다", async ({ page }) => {
+  const midiNotes = await countMidiNotes(page);
+  await page.goto("/");
+  await page.locator("button:has(svg.lucide-circle-play)").first().click();
+  await expect.poll(midiNotes).toBeGreaterThan(0);
+
+  await page
+    .getByRole("link", { name: /Get Started/i })
+    .first()
+    .click();
+  await page.waitForURL("**/audio");
+  await expectNoNewNotes(page, midiNotes);
+});

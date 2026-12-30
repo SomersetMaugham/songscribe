@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
-import synthInit from "@/utils/synthInit";
-import { drumSynthForNote, triggerNote } from "@/utils/triggerNote";
-import { Midi } from "tonejs-midi-fix";
-import * as Tone from "tone";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
 import { PauseCircle, PlayCircle } from "lucide-react";
+import { useRollPlayer } from "@/hooks/use-roll-player";
+import {
+  drawNotes,
+  drawPianoKeys,
+  PIANO_KEY_WIDTH,
+  TOTAL_NOTES,
+} from "@/utils/drawPianoRoll";
+import { activeNoteNames, parseRoll, Roll } from "@/utils/midiRoll";
 
 interface PianoRollProps {
   title: string;
@@ -21,21 +25,6 @@ interface PianoRollProps {
   pan: number;
   isDemo?: boolean;
 }
-
-interface MidiNote {
-  time: number;
-  note: string;
-  duration: number;
-}
-
-interface Roll {
-  notes: MidiNote[];
-  tempo: number;
-  isPercussion: boolean;
-}
-
-const pianoKeyWidth = 50;
-const totalNotes = 88;
 
 const PianoRoll: React.FC<PianoRollProps> = ({
   title,
@@ -54,17 +43,14 @@ const PianoRoll: React.FC<PianoRollProps> = ({
   const notesCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pianoKeysContainerRef = useRef<HTMLDivElement | null>(null);
   const notesContainerRef = useRef<HTMLDivElement | null>(null);
-  const audioControllerRef = useRef<Tone.PanVol | null>(null);
 
   const [roll, setRoll] = useState<Roll | null>(null);
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const vol = getVolume(volume);
-  const panAmnt = pan / 100;
 
   const [containerWidth, setContainerWidth] = useState(0);
   const noteHeight = containerWidth > 600 ? 7 : containerWidth > 300 ? 6 : 5;
-  const canvasHeight = totalNotes * noteHeight;
+  const canvasHeight = TOTAL_NOTES * noteHeight;
 
   // 재생 위치에서 울리는 음. 문자열이라 음이 바뀔 때만 건반을 다시 그린다
   const activeNotes = roll
@@ -99,63 +85,11 @@ const PianoRoll: React.FC<PianoRollProps> = ({
     });
   }, [roll, containerWidth, noteHeight, duration, isDark, isDemo]);
 
-  // Play MIDI
+  const startMidi = useRollPlayer({ title, roll, isPlaying, volume, pan });
   const playMidi = async () => {
-    if (!roll) return;
-    await Tone.start();
-    if (!audioControllerRef.current) {
-      audioControllerRef.current = new Tone.PanVol(
-        panAmnt,
-        vol,
-      ).toDestination();
-    }
-
-    // Initialize individual synths
-    const {
-      defaultSynth,
-      kickSynth,
-      tomSynth,
-      snareSynth,
-      hihatSynth,
-      crashSynth,
-    } = synthInit(
-      audioControllerRef as React.MutableRefObject<Tone.PanVol>,
-      title,
-    );
-
-    const transport = Tone.getTransport();
-    const startTime = getScrollTime(progress, duration);
-
-    // Schedule each note
-    roll.notes.forEach((note) => {
-      const time = note.time - startTime;
-      const synth = roll.isPercussion
-        ? drumSynthForNote(note.note, {
-            kickSynth,
-            snareSynth,
-            tomSynth,
-            hihatSynth,
-            crashSynth,
-          })
-        : defaultSynth;
-
-      const duration = Math.max(note.duration, 0.01);
-      transport.schedule((t) => {
-        triggerNote(synth, note.note, duration, t);
-      }, time);
-    });
-
-    transport.start();
-    setIsPlaying(true);
+    if (await startMidi((progress / 100) * duration)) setIsPlaying(true);
   };
-
-  // Stop Midi
-  const stopMidi = () => {
-    const transport = Tone.getTransport();
-    transport.stop();
-    transport.cancel();
-    setIsPlaying(false);
-  };
+  const stopMidi = () => setIsPlaying(false);
 
   // Sync vertical scrolling
   const syncScroll = () => {
@@ -167,15 +101,11 @@ const PianoRoll: React.FC<PianoRollProps> = ({
 
   useEffect(() => {
     if (notesContainerRef.current) {
-      setScrollPercentage(notesContainerRef.current, progress);
+      const { scrollWidth, clientWidth } = notesContainerRef.current;
+      notesContainerRef.current.scrollLeft =
+        (progress / 100) * (scrollWidth - clientWidth);
     }
   }, [progress]);
-
-  useEffect(() => {
-    if (!audioControllerRef.current) return;
-    audioControllerRef.current.volume.value = vol;
-    audioControllerRef.current.pan.value = panAmnt;
-  }, [vol, panAmnt]);
 
   const handlePageUpdate = useEffectEvent(() => {
     if (isPlaying) stopMidi();
@@ -190,7 +120,7 @@ const PianoRoll: React.FC<PianoRollProps> = ({
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width - pianoKeyWidth);
+        setContainerWidth(entry.contentRect.width - PIANO_KEY_WIDTH);
       }
     });
 
@@ -224,7 +154,7 @@ const PianoRoll: React.FC<PianoRollProps> = ({
           >
             <canvas
               ref={pianoKeysCanvasRef}
-              width={pianoKeyWidth}
+              width={PIANO_KEY_WIDTH}
               height={canvasHeight}
             />
           </div>
@@ -258,142 +188,3 @@ const PianoRoll: React.FC<PianoRollProps> = ({
 };
 
 export default PianoRoll;
-
-// Helper Functions
-function setScrollPercentage(
-  element: HTMLDivElement,
-  percentage: number,
-): void {
-  if (percentage < 0) percentage = 0;
-  if (percentage > 100) percentage = 100;
-
-  const scrollableWidth = element.scrollWidth - element.clientWidth;
-  const targetScrollLeft = (percentage / 100) * scrollableWidth;
-
-  element.scrollLeft = targetScrollLeft;
-}
-
-function getScrollTime(
-  scrollPercentage: number,
-  totalDuration: number,
-): number {
-  const currentTimeInSeconds = (scrollPercentage / 100) * totalDuration;
-  return currentTimeInSeconds;
-}
-
-function getVolume(input: number): number {
-  if (input < 0 || input > 100) {
-    throw new Error("Input must be between 0 and 100");
-  }
-
-  const minOutput = -30;
-  const maxOutput = 0;
-
-  // Calculate the mapped value
-  const mappedValue = (input / 100) * (maxOutput - minOutput) + minOutput;
-  if (mappedValue == -30) return -Infinity;
-
-  return mappedValue;
-}
-
-async function parseRoll(midiFile: Blob): Promise<Roll> {
-  const midi = new Midi(await midiFile.arrayBuffer());
-  return {
-    notes: midi.tracks.flatMap((track) =>
-      track.notes.map((note) => ({
-        time: note.time,
-        note: note.name,
-        duration: note.duration,
-      })),
-    ),
-    tempo: midi.header.tempos[0]?.bpm || 120,
-    isPercussion: midi.tracks[0]?.instrument.percussion ?? false,
-  };
-}
-
-function activeNoteNames(notes: MidiNote[], seconds: number): string {
-  const names = notes
-    .filter(
-      (note) => seconds >= note.time && seconds <= note.time + note.duration,
-    )
-    .map((note) => note.note);
-  return [...new Set(names)].sort().join(" ");
-}
-
-function isBlackKey(midiNote: number): boolean {
-  return [1, 3, 6, 8, 10].includes(midiNote % 12); // C#, D#, F#, G#, A#
-}
-
-function drawPianoKeys(
-  canvas: HTMLCanvasElement,
-  noteHeight: number,
-  activeNotes: string,
-) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const active = new Set(activeNotes.split(" "));
-  const canvasHeight = totalNotes * noteHeight;
-  canvas.width = pianoKeyWidth;
-  canvas.height = canvasHeight;
-
-  for (let i = 0; i < totalNotes; i++) {
-    const midiNote = 21 + i;
-    const isBlack = isBlackKey(midiNote);
-    const top = canvasHeight - (i + 1) * noteHeight;
-
-    if (active.has(Tone.Frequency(midiNote, "midi").toNote())) {
-      ctx.fillStyle = isBlack ? "#ca8a04" : "#fde047"; // Yellow colors for active keys
-    } else {
-      ctx.fillStyle = isBlack ? "black" : "white";
-    }
-    ctx.fillRect(0, top, pianoKeyWidth, noteHeight);
-    ctx.strokeStyle = "black";
-    ctx.strokeRect(0, top, pianoKeyWidth, noteHeight);
-
-    // Add the octave number to 'C' keys
-    if (midiNote % 12 === 0) {
-      const octave = Math.floor(midiNote / 12) - 1;
-      ctx.fillStyle = "black";
-      ctx.font = "6px Arial";
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-      ctx.fillText(octave.toString(), pianoKeyWidth - 8, top + noteHeight / 2);
-    }
-  }
-}
-
-function drawNotes(
-  canvas: HTMLCanvasElement,
-  { notes, tempo }: Roll,
-  view: {
-    containerWidth: number;
-    noteHeight: number;
-    duration: number;
-    color: string;
-    isDemo: boolean;
-  },
-) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const { containerWidth, noteHeight } = view;
-  const measures = containerWidth > 600 ? 8 : containerWidth > 300 ? 6 : 4;
-  const viewLength = measures * 4 * (60 / tempo);
-  const timeScale = containerWidth / viewLength; // Pixels Per Second
-
-  // 폭을 정하면 캔버스가 지워진다
-  canvas.width = view.duration * timeScale + containerWidth;
-  canvas.width -= view.isDemo ? 5 : pianoKeyWidth - 40;
-
-  ctx.fillStyle = view.color;
-  notes.forEach((note) => {
-    const y = (Tone.Frequency(note.note).toMidi() - 21) * noteHeight;
-    ctx.fillRect(
-      note.time * timeScale,
-      canvas.height - y - noteHeight,
-      note.duration * timeScale,
-      noteHeight,
-    );
-  });
-}
