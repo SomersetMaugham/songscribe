@@ -103,7 +103,9 @@ export default function AudioMidiVisualizer({
 
     // 브라우저는 사용자가 누르기 전에 만든 AudioContext를 멈춰 둔다
     const resumeAudioContext = () => {
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state !== "suspended") return;
+      // 누른 것이 링크면 재개되기 전에 화면을 떠나 닫힐 수 있다
+      audioCtx.resume().catch(() => {});
     };
     document.addEventListener("click", resumeAudioContext);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Lenis from "@studio-freight/lenis";
+import Lenis from "lenis";
 import { useEffect } from "react";
 import CustomScrollbar from "./CustomScrollbar";
 
@@ -17,18 +17,10 @@ export default function SmoothScroll({
       gestureOrientation: "vertical",
       smoothWheel: true,
       touchMultiplier: 2,
+      autoRaf: true,
     });
 
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-
-    requestAnimationFrame(raf);
-
-    return () => {
-      lenis.destroy();
-    };
+    return () => lenis.destroy();
   }, []);
 
   return (
