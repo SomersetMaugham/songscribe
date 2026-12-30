@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 개요
 
-Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 14(App Router) 웹 앱이다. 이 저장소는 **프론트엔드만** 담는다. 음원 분리·MIDI 변환은 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보는 브라우저 안에서 만든다. 실행 중에는 백엔드 외의 외부 서비스를 쓰지 않는다(빌드할 때만 `next/font`가 Google Fonts에서 글꼴을 받는다).
+Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 16(App Router) 웹 앱이다. 이 저장소는 **프론트엔드만** 담는다. 음원 분리·MIDI 변환은 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보는 브라우저 안에서 만든다. 실행 중에는 백엔드 외의 외부 서비스를 쓰지 않는다(빌드할 때만 `next/font`가 Google Fonts에서 글꼴을 받는다).
 
 ## 명령
 

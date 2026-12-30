@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Next 14의 빌드 중 검사는 ESLint 9 설정을 읽지 못한다. 검사는 `npm run lint`로 한다
-  eslint: { ignoreDuringBuilds: true },
+  // `next dev`가 AGENTS.md에 에이전트 지시문을 써넣지 못하게 한다. 이 파일의 내용은 우리가 정한다
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 module.exports = nextConfig;
