@@ -60,7 +60,7 @@ export default async function mergeMidi(
     i++;
   }
 
-  const combinedMidiBuffer = combinedMidi.toArray();
+  const combinedMidiBuffer = new Uint8Array(combinedMidi.toArray()).buffer;
   return { combinedMidiBuffer, key };
 }
 

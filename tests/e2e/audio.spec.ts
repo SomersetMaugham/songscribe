@@ -11,9 +11,17 @@ type Logged = {
 };
 
 let externalRequests: string[] = [];
+let missingFiles: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   externalRequests = [];
+  missingFiles = [];
+  page.on("response", (response) => {
+    // 모의 백엔드(4010)의 실패는 시험의 일부다
+    if (response.status() >= 400 && !response.url().startsWith(BACKEND)) {
+      missingFiles.push(response.url());
+    }
+  });
   page.on("request", (req) => {
     const url = new URL(req.url());
     if (
@@ -27,6 +35,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => {
   expect(externalRequests).toEqual([]);
+  expect(missingFiles).toEqual([]);
 });
 
 async function resetBackend(

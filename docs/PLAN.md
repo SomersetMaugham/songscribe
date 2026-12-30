@@ -84,14 +84,14 @@
 - [ ] 예전 방식으로 배포한 적이 있는 Flat 키가 있으면 Flat 계정에서 폐기
 - [x] F2: 전체 삭제 대신 만든 지 1시간이 지난 악보만 삭제. 공식 OpenAPI 명세의 `creationDate` 사용. 실제 Flat 계정으로는 미확인
 - [x] F3~F10 수정(6절)
-- [ ] 새 Route Handler에 크기 제한과 호출 제한 추가
+- [x] 새 Route Handler에 크기 제한과 호출 제한 추가: Flat을 없애면서 Route Handler도 없어져 필요 없음
 
 **완료 조건:** 빌드 결과물에 Flat 키가 없고, 1단계에서 실패로 적어 둔 테스트가 모두 통과한다.
 
 ### 3단계. 플랫폼 업그레이드 (PR 순서)
 
-1. [ ] 쓰지 않는 의존성 제거: `midi-file`, `geist`, `@types/formidable`, `@types/wavesurfer.js`(wavesurfer 7은 타입 내장)
-2. [ ] 마이너·패치 업데이트 일괄 적용
+1. [x] 쓰지 않는 의존성 제거: `midi-file`, `geist`, `@types/formidable`, `@types/wavesurfer.js`(wavesurfer 7은 타입 내장)
+2. [x] 마이너·패치 업데이트 일괄 적용. `npm audit`는 11건에서 3건으로 줄었다. 남은 것은 Next(심각), Next에 든 postcss(높음), zod(높음)로 3번과 6번에서 풀린다
 3. [ ] Next 16 + React 19: 공식 codemod 사용. 이 앱은 `cookies`, `params`, 미들웨어를 쓰지 않아 15를 거치지 않고 바로 올린다. 이때 `eslint-suppressions.json`에 남긴 지적을 고치고 `next.config.js`의 `ignoreDuringBuilds`를 지운다
 4. [ ] TypeScript 6. 7은 컴파일러 API를 쓰는 도구(`typescript-eslint` 등)의 지원을 확인한 뒤 결정
 5. [ ] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`는 제거하고 화면별 스크린샷 비교

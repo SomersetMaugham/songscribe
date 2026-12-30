@@ -35,7 +35,7 @@ export function createVoiceSynth(
           C2: "piano_C2.mp3",
           E2: "piano_E2.mp3",
           Eb3: "piano_Eb3.mp3",
-          Gb3: "piano_F#3.mp3",
+          Gb3: "piano_Gb3.mp3",
           Ab4: "piano_Ab4.mp3",
           D4: "piano_D4.mp3",
           B4: "piano_B4.mp3",
