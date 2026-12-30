@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import synthInit from "@/utils/synthInit";
+import { drumSynthForNote, triggerNote } from "@/utils/triggerNote";
 import { Midi } from "tonejs-midi-fix";
 import * as Tone from "tone";
 import { Button } from "@/components/ui/button";
@@ -231,50 +232,20 @@ const PianoRoll: React.FC<PianoRollProps> = ({
 
     // Schedule each note
     midiData.forEach((note) => {
-      let synth: Tone.PolySynth | Tone.Player | Tone.Sampler;
-      let time = note.time - startTime;
-
-      if (isPercussion.current) {
-        switch (note.note) {
-          case "B3":
-            synth = kickSynth;
-            break;
-          case "D2":
-            synth = snareSynth;
-            break;
-          case "B2":
-            synth = tomSynth;
-            break;
-          case "F#2":
-            synth = hihatSynth;
-            break;
-          case "C#3":
-            synth = crashSynth;
-            break;
-          default:
-            synth = kickSynth;
-        }
-      } else {
-        synth = defaultSynth;
-      }
+      const time = note.time - startTime;
+      const synth = isPercussion.current
+        ? drumSynthForNote(note.note, {
+            kickSynth,
+            snareSynth,
+            tomSynth,
+            hihatSynth,
+            crashSynth,
+          })
+        : defaultSynth;
 
       const duration = Math.max(note.duration, 0.01);
       transport.schedule((t) => {
-        switch (true) {
-          case synth instanceof Tone.Player:
-            if (!synth.loaded) synth.autostart = true;
-            else synth.start(t);
-            break;
-
-          case synth instanceof Tone.Sampler:
-            if (synth.loaded)
-              synth.triggerAttackRelease(note.note, duration, t);
-            break;
-
-          default:
-            synth.triggerAttackRelease(note.note, duration, t);
-            break;
-        }
+        triggerNote(synth, note.note, duration, t);
       }, time);
     });
 

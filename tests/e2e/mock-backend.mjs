@@ -1,4 +1,4 @@
-// 픽스처로 응답하는 모의 백엔드와 모의 Flat API(/flat). 받은 요청을 /__log 로 보여 준다.
+// 픽스처로 응답하는 모의 백엔드. 받은 요청을 /__log 로 보여 준다.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -60,14 +60,6 @@ createServer(async (req, res) => {
   requests.push({ path, method: req.method, form });
   const failure = failures[path]?.shift();
   if (failure) return json(failure, { error: "mock failure" });
-
-  if (path === "/flat/scores") return json(200, { id: "score-1" });
-  if (path.startsWith("/flat/scores/")) return json(200, {});
-  if (path.startsWith("/flat/collections/app/scores"))
-    return json(200, [
-      { id: "old", creationDate: "2024-01-01T00:00:00Z" },
-      { id: "fresh", creationDate: new Date().toISOString() },
-    ]);
 
   const send = async (type, name) => {
     await sleep(150);

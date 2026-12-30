@@ -9,7 +9,6 @@ import {
 } from "react";
 import { useTranscription } from "./AudioProvider";
 import { useToast } from "@/hooks/use-toast";
-import { isScoreLimit, publishScore } from "@/lib/api/flat";
 import { stemInfo } from "@/lib/stems";
 import mergeMidi from "@/utils/mergeMidi";
 import { MidiAdjustments as Adjustments } from "@/lib/types";
@@ -25,11 +24,8 @@ import {
 } from "@/components/ui/accordion";
 import sliderFrequencyScaling from "@/utils/sliderFrequencyScaling";
 
-/** 올린 악보의 ID. 악보 없이 내보내면 null이다. */
-export type PublishedScore = { id: string | null };
-
 interface Props {
-  onExport: (score: PublishedScore) => void;
+  onExport: () => void;
 }
 
 const MidiEditor = forwardRef(
@@ -121,30 +117,10 @@ const MidiEditor = forwardRef(
         );
         finalMidiFile.current = combinedMidiBuffer;
         songKey.current = key;
+        onExport();
       } catch (error) {
         console.error("Failed to merge midi files:", error);
         showExportError("Failed to merge midi files.");
-        setIsSubmitting(false);
-        return;
-      }
-
-      // 악보를 못 올려도 MIDI와 음원은 받을 수 있어야 하므로 내보내기 화면으로 간다
-      try {
-        const id = await publishScore(
-          new Blob([finalMidiFile.current], {
-            type: "application/octet-stream",
-          }),
-          songName.current,
-        );
-        onExport({ id });
-      } catch (error) {
-        console.error("Failed to publish the score:", error);
-        showExportError(
-          isScoreLimit(error)
-            ? "Score limit reached. Please try again tomorrow."
-            : "Failed to create the sheet music. You can still download your files.",
-        );
-        onExport({ id: null });
       }
       setIsSubmitting(false);
     };

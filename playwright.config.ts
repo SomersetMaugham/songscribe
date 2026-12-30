@@ -17,10 +17,6 @@ export default defineConfig({
       timeout: 180_000,
       env: {
         NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:4010",
-        NEXT_PUBLIC_FLAT_APP_ID: "test-app",
-        FLAT_API_URL: "http://127.0.0.1:4010/flat",
-        FLAT_API_KEY: "e2e-secret-flat-key",
-        CRON_SECRET: "test-secret",
       },
     },
   ],
