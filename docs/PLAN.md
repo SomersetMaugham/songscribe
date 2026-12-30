@@ -108,9 +108,9 @@
 - [x] 스템 정의를 한 파일로 통합(이름, 표시 제목, 악기, 신스, 타악기 여부)
 - [ ] 화면 흐름: 흩어진 boolean과 `onExited` 연쇄를 `useReducer` 상태 기계로 교체(`upload → mode → options → separating → editing → exported`)
 - [x] 변환 루프: `audioStorage` effect 대신 명시적인 큐로 교체. 스템별 `대기·완료·실패` 상태와 재시도
-- [ ] `PianoRoll`(460줄)을 캔버스 그리기, 재생 훅, 화면으로 분리하고 Tone.js 노드 해제
+- [x] `PianoRoll`(460줄)을 캔버스 그리기, 재생 훅, 화면으로 분리하고 Tone.js 노드 해제
 - [x] 중복 다운로드 코드 정리, `AudioContext`를 `useTranscription()`으로 변경
-- [ ] 쓰지 않는 `utils/cn.ts`, `utils/utils.ts` 삭제
+- [x] 쓰지 않는 `utils/cn.ts`, `utils/utils.ts` 삭제
 
 **완료 조건:** E2E 테스트의 사용자 동작을 고치지 않고 통과한다.
 
