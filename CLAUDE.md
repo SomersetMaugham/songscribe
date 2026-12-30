@@ -21,7 +21,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 `.github/workflows/ci.yml`이 푸시할 때마다 포맷·린트·타입 검사, 단위 테스트, E2E(빌드 포함)를 돌린다.
 
-린트는 경고도 실패로 친다. 규칙을 들이기 전부터 있던 React Hook 지적은 `eslint-suppressions.json`에 적혀 있고 새로 생긴 것만 실패한다. 적힌 지적을 고쳤으면 `npm run lint -- --prune-suppressions`로 지운다. 새 지적을 이 파일에 더하지 않는다.
+린트는 경고도 실패로 친다. 예외로 둔 지적은 없다.
 
 ## 환경 변수 (`.env.local`)
 

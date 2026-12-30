@@ -21,7 +21,8 @@ interface Transcription {
   startConversion: (stems: Stem[], tempo: number) => void;
   /** 스템 하나를 다시 변환한다. 실패한 변환의 재시도에도 쓴다. */
   regenerate: (stem: Stem, adjustments?: MidiAdjustments) => void;
-  songName: MutableRefObject<string>;
+  /** 확장자를 뺀 음원 파일 이름. 내려받는 파일의 이름이 된다. */
+  songName: string;
   songKey: MutableRefObject<string>;
   finalMidiFile: MutableRefObject<ArrayBuffer | null>;
 }
@@ -38,7 +39,7 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
   const [audioForm, setAudioForm] = useState<AudioFormData>({});
   const [stems, setStems] = useState<Stem[]>([]);
   const queue = useRef<ReturnType<typeof createConversionQueue> | null>(null);
-  const songName = useRef("");
+  const songName = audioForm.audio_file?.name.split(".")[0] ?? "";
   const songKey = useRef("");
   const finalMidiFile = useRef<ArrayBuffer | null>(null);
 

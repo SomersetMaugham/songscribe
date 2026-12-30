@@ -1,5 +1,6 @@
 "use client";
 import BenefitCard from "@/components/BenefitCard";
+import { useMounted } from "@/hooks/use-mounted";
 import { useScreenSize } from "@/hooks/use-screen-size";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -9,41 +10,27 @@ export default function BenefitSection() {
   const isMobile =
     screenSize === "xs" || screenSize === "sm" || screenSize === "md";
 
-  const [observer, setObserver] = useState<IntersectionObserver | null>(null);
   const [focusedCard, setFocusedCard] = useState<number>(1);
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useMounted();
   const videoRef = useRef<HTMLDivElement>(null);
 
-  // Handle component mount
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
 
-  useEffect(() => {
-    const callback = (entries: IntersectionObserverEntry[]) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-
-        const cardNumber = parseInt(entry.target.id.split("-")[1]);
-        setFocusedCard(cardNumber);
-      });
-    };
-
-    if (!observer) {
-      const benefitObserver = new IntersectionObserver(callback, {
-        threshold: 0.6,
-      });
-      setObserver(benefitObserver);
-
-      benefitObserver.observe(document.getElementById("card-1") as Element);
-      benefitObserver.observe(document.getElementById("card-2") as Element);
-      benefitObserver.observe(document.getElementById("card-3") as Element);
-      benefitObserver.observe(document.getElementById("card-4") as Element);
+          const cardNumber = parseInt(entry.target.id.split("-")[1]);
+          setFocusedCard(cardNumber);
+        });
+      },
+      { threshold: 0.6 },
+    );
+    for (const id of ["card-1", "card-2", "card-3", "card-4"]) {
+      observer.observe(document.getElementById(id) as Element);
     }
 
-    return () => {
-      observer?.disconnect();
-    };
+    return () => observer.disconnect();
   }, []);
 
   return (

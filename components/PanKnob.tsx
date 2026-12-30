@@ -7,9 +7,10 @@ interface Props {
   setValue: (value: number) => void;
 }
 
+const min = -100;
+const max = 100;
+
 const PanKnob = ({ value, setValue }: Props) => {
-  const min = -100;
-  const max = 100;
   const size = 40;
   const arcWidth = size * 0.15;
   const arcRadius = size / 2 - arcWidth / 2;
@@ -42,62 +43,56 @@ const PanKnob = ({ value, setValue }: Props) => {
     e.preventDefault();
   };
 
-  // Function to handle pointer move and calculate value
-  const handlePointerMove = (e: PointerEvent) => {
-    if (!isDragging || !knobRef.current) return;
-
-    const rect = knobRef.current.getBoundingClientRect();
-    const center = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    };
-
-    const angle = Math.atan2(e.clientY - center.y, e.clientX - center.x);
-    let deltaAngle = angle - lastAngle.current;
-
-    // Adjust for angle wrapping
-    if (deltaAngle > Math.PI) {
-      deltaAngle -= 2 * Math.PI;
-    } else if (deltaAngle < -Math.PI) {
-      deltaAngle += 2 * Math.PI;
-    }
-
-    totalAngle.current += deltaAngle;
-    lastAngle.current = angle;
-
-    // Map totalAngle to value
-    const totalAngleRangeRadians = (280 * Math.PI) / 180; // 280 degrees in radians
-    const valueRange = max - min; // 200
-    const newValue =
-      startValue + (totalAngle.current / totalAngleRangeRadians) * valueRange;
-
-    let finalValue = Math.round(newValue / 10) * 10;
-
-    // Format Final Value
-    if (finalValue < min) finalValue = min;
-    else if (finalValue > max) finalValue = max;
-    if (Math.abs(currentVal.current - finalValue) > 50) return;
-
-    setValue(finalValue);
-  };
-
-  // Function to handle pointer up
-  const handlePointerUp = () => setIsDragging(false);
-
-  // Manage adding and removing pointer event listeners
+  // Follow the pointer while dragging
   useEffect(() => {
-    if (isDragging) {
-      window.addEventListener("pointermove", handlePointerMove);
-      window.addEventListener("pointerup", handlePointerUp);
-    } else {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
-    }
+    if (!isDragging) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!knobRef.current) return;
+
+      const rect = knobRef.current.getBoundingClientRect();
+      const center = {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      };
+
+      const angle = Math.atan2(e.clientY - center.y, e.clientX - center.x);
+      let deltaAngle = angle - lastAngle.current;
+
+      // Adjust for angle wrapping
+      if (deltaAngle > Math.PI) {
+        deltaAngle -= 2 * Math.PI;
+      } else if (deltaAngle < -Math.PI) {
+        deltaAngle += 2 * Math.PI;
+      }
+
+      totalAngle.current += deltaAngle;
+      lastAngle.current = angle;
+
+      // Map totalAngle to value
+      const totalAngleRangeRadians = (280 * Math.PI) / 180; // 280 degrees in radians
+      const valueRange = max - min; // 200
+      const newValue =
+        startValue + (totalAngle.current / totalAngleRangeRadians) * valueRange;
+
+      let finalValue = Math.round(newValue / 10) * 10;
+
+      // Format Final Value
+      if (finalValue < min) finalValue = min;
+      else if (finalValue > max) finalValue = max;
+      if (Math.abs(currentVal.current - finalValue) > 50) return;
+
+      setValue(finalValue);
+    };
+    const handlePointerUp = () => setIsDragging(false);
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-  }, [isDragging]);
+  }, [isDragging, startValue, setValue]);
 
   useEffect(() => {
     if (value === currentVal.current) return;

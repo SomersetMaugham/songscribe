@@ -211,3 +211,90 @@ test("악보를 만드는 중에 화면을 떠나면 Worker를 끝낸다", async
   await expect(page).toHaveURL("/");
   await expect.poll(scoreWorkers).toBe(0);
 });
+
+test("편집: 재생 중에 다음 스템으로 넘기면 멈추고 처음으로 돌아간다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  await submitSong(page, "Duet");
+  await expect(page.getByRole("heading", { name: "Vocals" })).toBeVisible({
+    timeout: 20_000,
+  });
+  const play = page.locator("button:has(svg.lucide-circle-play)");
+  const pause = page.locator("button:has(svg.lucide-circle-pause)");
+  const notes = page.locator(".piano-roll-container > div").nth(1);
+  const scrollLeft = () => notes.evaluate((element) => element.scrollLeft);
+
+  await play.click();
+  await expect(pause).toBeVisible();
+  await expect.poll(scrollLeft, { timeout: 10_000 }).toBeGreaterThan(20);
+
+  await page.getByText("Next", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible();
+  await expect(play).toBeVisible();
+  await expect.poll(scrollLeft).toBe(0);
+
+  // 새 스템도 재생된다
+  await play.click();
+  await expect.poll(scrollLeft, { timeout: 10_000 }).toBeGreaterThan(20);
+});
+
+test("편집: 조절값을 바꿔 다시 변환하고 초기화한다", async ({ page }) => {
+  await resetBackend(page);
+  await submitSong(page, "Solo");
+  await expect.poll(async () => (await conversions(page)).length).toBe(1);
+
+  await page.getByText("Midi Adjustments").click();
+  const sliders = page.getByRole("slider");
+  await expect(sliders).toHaveCount(5);
+  const values = () =>
+    sliders.evaluateAll((all) =>
+      all.map((slider) => slider.getAttribute("aria-valuenow")),
+    );
+  const initial = await values();
+
+  await sliders.nth(0).press("ArrowRight");
+  await sliders.nth(1).press("ArrowRight");
+  await sliders.nth(2).press("ArrowLeft");
+  const changed = await values();
+  expect(changed.slice(0, 3)).not.toEqual(initial.slice(0, 3));
+
+  await page.getByRole("button", { name: /Regenerate/ }).click();
+  await expect.poll(async () => (await conversions(page)).length).toBe(2);
+  const { form } = (await conversions(page))[1];
+  expect(form.minimum_note_length).toBe("140");
+  expect(Number(form.minimum_frequency)).toBeGreaterThan(0);
+  expect(Number(form.maximum_frequency)).toBeLessThan(13000);
+
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect.poll(values).toEqual(initial);
+});
+
+test("편집: 패닝 손잡이를 끌면 값이 따라온다", async ({ page }) => {
+  await resetBackend(page);
+  await submitSong(page, "Solo");
+  await page.getByText("Audio Controls").click({ timeout: 20_000 });
+  const knob = page.locator(".touch-none").first();
+  const value = knob.locator("p");
+  await expect(value).toHaveText("0");
+  // 펼치는 동안에는 손잡이가 움직인다
+  await page.waitForTimeout(500);
+
+  const box = (await knob.locator("svg").first().boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y - 15);
+  await page.mouse.down();
+  for (let degrees = 5; degrees <= 60; degrees += 5) {
+    const angle = (degrees * Math.PI) / 180;
+    await page.mouse.move(x + 15 * Math.sin(angle), y - 15 * Math.cos(angle));
+  }
+  await page.mouse.up();
+  await expect
+    .poll(async () => Number(await value.textContent()))
+    .toBeGreaterThan(0);
+  const released = (await value.textContent())!;
+
+  await page.mouse.move(x - 15, y);
+  await expect(value).toHaveText(released);
+});

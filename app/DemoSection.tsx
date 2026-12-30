@@ -37,14 +37,12 @@ export default function DemoSection() {
   };
 
   useEffect(() => {
-    if (!samples) {
-      getSamples().then((res) => {
-        setSamples({
-          audioBlob: res.audioblob,
-          midiBlob: res.midiblob,
-        });
+    getSamples().then((res) => {
+      setSamples({
+        audioBlob: res.audioblob,
+        midiBlob: res.midiblob,
       });
-    }
+    });
   }, []);
 
   return (

@@ -113,7 +113,7 @@ const MidiEditor = forwardRef(
           midiFiles,
           audioForm.tempo as number,
           stems.map(({ name }) => name),
-          songName.current,
+          songName,
         );
         finalMidiFile.current = combinedMidiBuffer;
         songKey.current = key;

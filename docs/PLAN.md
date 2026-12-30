@@ -72,7 +72,7 @@
 
 - [x] Vitest: 병합, 백엔드 호출, 변환 큐, Flat 게시
 - [x] Playwright: 백엔드와 Flat을 모킹해 전체 흐름 2개, 오류 흐름 4개
-- [x] ESLint와 `typecheck`·`lint`·`test`·`format` 스크립트. 이미 있던 React Hook 지적은 `eslint-suppressions.json`에 남김
+- [x] ESLint와 `typecheck`·`lint`·`test`·`format` 스크립트. 이미 있던 React Hook 지적은 3단계에서 고침
 - [x] GitHub Actions: 포맷, 린트, 타입 검사, 단위 테스트, E2E(프로덕션 빌드 포함). 푸시마다 실행
 
 **완료 조건:** PR마다 CI가 돌고 현재 동작이 테스트로 고정돼 있다. F3~F10은 아래 6절의 구조 개편에서 고쳤다.
@@ -93,7 +93,7 @@
 1. [x] 쓰지 않는 의존성 제거: `midi-file`, `geist`, `@types/formidable`, `@types/wavesurfer.js`(wavesurfer 7은 타입 내장)
 2. [x] 마이너·패치 업데이트 일괄 적용. `npm audit`는 11건에서 3건으로 줄었다. 남은 것은 Next(심각), Next에 든 postcss(높음), zod(높음)로 3번과 6번에서 풀린다
 3. [x] Next 16 + React 19. 화면 32장 비교, 개발 서버와 실제 백엔드(Small Band 15초)로 확인. `next dev`가 `AGENTS.md`에 에이전트 지시문을 써넣는 기능은 `next.config.js`에서 껐다
-   - [ ] `eslint-suppressions.json`에 남긴 React Hook 지적 수정
+   - [x] 1단계에서 남긴 React Hook 지적 26건 수정. 예외 파일(`eslint-suppressions.json`)은 삭제
 4. [ ] TypeScript 6. 7은 컴파일러 API를 쓰는 도구(`typescript-eslint` 등)의 지원을 확인한 뒤 결정
 5. [ ] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`는 제거하고 화면별 스크린샷 비교
 6. [ ] zod 4 + `@hookform/resolvers` 7

@@ -37,28 +37,21 @@ export default function AudioMidiVisualizer({
   isDemo = false,
   hideTitle = false,
 }: Props) {
-  const wavesurferRef = useRef<WaveSurfer | null>(null);
-  const parentRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lastRun = useRef(Date.now());
+  const lastFinish = useRef(0);
+  const panNodeRef = useRef<StereoPannerNode | null>(null);
   const { volume: midiVol, pan: midiPan } = controls[0];
   const { volume: audioVol, pan: audioPan } = controls[1];
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const panNodeRef = useRef<StereoPannerNode | null>(null);
-
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [url, setUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState<number | null>(null);
   const title = name
     .replace(/_/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
-  // Initialize Wavesurfer
-  const { wavesurfer, isReady } = useWavesurfer({
+  const { wavesurfer } = useWavesurfer({
     container: containerRef,
-    url: url || "",
     waveColor: "#eab308", // yellow-500
     progressColor: "#ca8a04", // yellow-600
     height: 50,
@@ -69,144 +62,79 @@ export default function AudioMidiVisualizer({
     normalize: true,
   });
 
-  // Load audio when audioBlob changes
   useEffect(() => {
-    if (audioBlob) {
-      const objectURL = URL.createObjectURL(audioBlob);
-      setUrl(objectURL);
+    if (!wavesurfer) return;
 
-      // Cleanup function
-      return () => {
-        URL.revokeObjectURL(objectURL);
-      };
-    }
-  }, [audioBlob]);
-
-  // Assign Wavesurfer instance and attach event listeners
-  useEffect(() => {
-    if (wavesurfer && isReady) {
-      // console.log("Setting up Wavesurfer instance for", title);
-      wavesurferRef.current = wavesurfer;
-      const dur = wavesurfer.getDuration();
-      setDuration(dur);
-      setProgress(0);
-
-      // Event Handlers
-      const handleTimeUpdate = () => {
+    const unsubscribe = [
+      wavesurfer.on("ready", (seconds) => {
+        setDuration(seconds);
+        setProgress(0);
+      }),
+      wavesurfer.on("timeupdate", () => {
         setProgress(getProgressPercent(wavesurfer));
-      };
-
-      const handleFinish = () => {
-        if (Date.now() - lastRun.current < 1000) return;
-        lastRun.current = Date.now();
+      }),
+      wavesurfer.on("finish", () => {
+        if (Date.now() - lastFinish.current < 1000) return;
+        lastFinish.current = Date.now();
         setIsPlaying(false);
         setProgress(0);
-      };
+      }),
+    ];
+    return () => unsubscribe.forEach((off) => off());
+  }, [wavesurfer]);
 
-      const handleDestroy = () => {
-        if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
-          // console.log("Closing Audio Context");
-          audioCtxRef.current.close();
-          audioCtxRef.current = null;
-        }
-        // console.log("Destroying Wavesurfer instance for", title);
-        wavesurferRef.current = null;
-      };
-
-      // Attach event listeners
-      wavesurfer.on("timeupdate", handleTimeUpdate);
-      wavesurfer.on("finish", handleFinish);
-      wavesurfer.on("destroy", handleDestroy);
-
-      // Cleanup function
-      return () => {
-        wavesurfer.un("timeupdate", handleTimeUpdate);
-        wavesurfer.un("finish", handleFinish);
-        wavesurfer.un("destroy", handleDestroy);
-        wavesurferRef.current = null;
-      };
-    }
-  }, [wavesurfer, isReady, duration]);
-
-  // Set up the Web Audio API and connect pan node
+  // 위에서 "ready"를 구독한 뒤에 불러온다. 불러오는 중에 음원이 바뀌면 wavesurfer가 앞의 것을 버린다
   useEffect(() => {
-    if (!wavesurferRef.current || !isReady) return;
+    wavesurfer?.loadBlob(audioBlob).catch((error) => {
+      console.error("Failed to load audio:", error);
+    });
+  }, [wavesurfer, audioBlob]);
 
-    // Get the media element from wavesurfer
-    const audioElement = wavesurferRef.current.getMediaElement();
-    if (!audioElement) {
-      console.error("No media element available");
-      return;
-    }
+  // wavesurfer에는 패닝이 없어 Web Audio 노드를 거쳐 소리를 낸다
+  useEffect(() => {
+    if (!wavesurfer) return;
 
-    // Create AudioContext if not already created
-    if (!audioCtxRef.current) {
-      const audioCtx = new window.AudioContext();
-      audioCtxRef.current = audioCtx;
+    const audioCtx = new AudioContext();
+    const panNode = audioCtx.createStereoPanner();
+    audioCtx
+      .createMediaElementSource(wavesurfer.getMediaElement())
+      .connect(panNode)
+      .connect(audioCtx.destination);
+    panNodeRef.current = panNode;
 
-      const sourceNode = audioCtx.createMediaElementSource(audioElement);
-
-      const panNode = audioCtx.createStereoPanner();
-      panNode.pan.value = audioPan / 100;
-      panNodeRef.current = panNode;
-
-      sourceNode.connect(panNode);
-      panNode.connect(audioCtx.destination);
-    }
-
-    // Update pan value
-    if (panNodeRef.current) {
-      panNodeRef.current.pan.value = audioPan / 100;
-    }
-
-    // Update volume
-    wavesurferRef.current.setVolume(audioVol / 100);
-
-    // Resume AudioContext on user interaction
+    // 브라우저는 사용자가 누르기 전에 만든 AudioContext를 멈춰 둔다
     const resumeAudioContext = () => {
-      if (audioCtxRef.current && audioCtxRef.current.state === "suspended") {
-        audioCtxRef.current.resume();
-      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
     };
-
     document.addEventListener("click", resumeAudioContext);
 
-    // Cleanup function
     return () => {
       document.removeEventListener("click", resumeAudioContext);
+      panNodeRef.current = null;
+      audioCtx.close();
     };
-  }, [isReady, audioPan, audioVol]);
+  }, [wavesurfer]);
 
-  // Update pan when audioPan changes
   useEffect(() => {
-    if (panNodeRef.current) {
-      panNodeRef.current.pan.value = audioPan / 100;
-    }
-  }, [audioPan]);
+    if (panNodeRef.current) panNodeRef.current.pan.value = audioPan / 100;
+  }, [wavesurfer, audioPan]);
 
-  // Update volume when audioVol changes
   useEffect(() => {
-    if (wavesurferRef.current) {
-      wavesurferRef.current.setVolume(audioVol / 100);
-    }
-  }, [audioVol]);
+    wavesurfer?.setVolume(audioVol / 100);
+  }, [wavesurfer, audioVol]);
 
-  // Handle Play and Pause
   useEffect(() => {
-    if (isPlaying) {
-      setTimeout(() => {
-        wavesurferRef.current?.play();
-      }, 100);
-    } else {
-      wavesurferRef.current?.pause();
+    if (!wavesurfer) return;
+    if (!isPlaying) {
+      wavesurfer.pause();
+      return;
     }
-  }, [isPlaying]);
+    const timer = setTimeout(() => wavesurfer.play(), 100);
+    return () => clearTimeout(timer);
+  }, [wavesurfer, isPlaying]);
 
   return (
-    <div
-      ref={parentRef}
-      className="flex h-full w-full max-w-[800px] flex-col justify-center"
-    >
+    <div className="flex h-full w-full max-w-[800px] flex-col justify-center">
       {!hideTitle && <h1 className="text-2xl font-bold">{title}</h1>}
       <div className="mt-4">
         {duration !== null && midiFile ? (
@@ -258,7 +186,6 @@ export default function AudioMidiVisualizer({
   );
 }
 
-function getProgressPercent(wavesurfer: WaveSurfer | null) {
-  if (!wavesurfer) return 0;
+function getProgressPercent(wavesurfer: WaveSurfer) {
   return (wavesurfer.getCurrentTime() / wavesurfer.getDuration()) * 100;
 }

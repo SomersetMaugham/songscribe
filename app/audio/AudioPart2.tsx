@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { CSSTransition, TransitionGroup } from "react-transition-group";
 import { useTranscription } from "@/app/audio/AudioProvider";
 import type { SeparationMode } from "@/lib/types";
@@ -12,9 +12,9 @@ export default function AudioPart2() {
   const [hoveredMode, setHoveredMode] = useState<SeparationMode | null>(null);
   const [selectedMode, setSelectedMode] = useState<SeparationMode | null>(null);
 
-  const modeRefs = useRef<Array<React.RefObject<HTMLDivElement | null>>>(
+  const [modeRefs] = useState(() =>
     modes.map(() => React.createRef<HTMLDivElement>()),
-  ).current;
+  );
 
   function handleModeSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

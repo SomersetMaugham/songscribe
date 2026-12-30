@@ -42,7 +42,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
     createMusicXml(
       midi,
       {
-        title: songName.current,
+        title: songName,
         key: songKey.current,
         stems: stems.map((stem) => stem.name),
       },
@@ -66,7 +66,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
     setIsPdfCreating(true);
     try {
       const pdf = await createPdf(scoreState.musicXml);
-      downloadBlob(pdf, `${songName.current}.pdf`);
+      downloadBlob(pdf, `${songName}.pdf`);
     } catch (error) {
       console.error("Failed to create PDF:", error);
       toast({
@@ -137,7 +137,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
                             new Blob([scoreState.musicXml], {
                               type: "application/vnd.recordare.musicxml+xml",
                             }),
-                            `${songName.current}.musicxml`,
+                            `${songName}.musicxml`,
                           )
                         }
                       >
@@ -155,7 +155,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
                         new Blob([finalMidiFile.current!], {
                           type: "audio/midi",
                         }),
-                        `${songName.current}.mid`,
+                        `${songName}.mid`,
                       )
                     }
                   />
@@ -166,10 +166,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
                     <Download
                       className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
                       onClick={() =>
-                        downloadBlob(
-                          audioForm.audio_file!,
-                          `${songName.current}.mp3`,
-                        )
+                        downloadBlob(audioForm.audio_file!, `${songName}.mp3`)
                       }
                     />
                   </span>
@@ -178,7 +175,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
                   <li>Midi and Audio for Each Instrument</li>
                   <Download
                     className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                    onClick={() => zipAllParts(stems, songName.current)}
+                    onClick={() => zipAllParts(stems, songName)}
                   />
                 </span>
                 <br />
