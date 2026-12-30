@@ -13,12 +13,15 @@ npm ci                # 의존성 설치 (package-lock.json 기준)
 npm run dev           # 개발 서버 (localhost:3000)
 npm run build         # 프로덕션 빌드 (타입 검사 포함)
 npm run typecheck     # 타입 검사만
+npm run lint          # ESLint
 npm test              # 단위 테스트 (Vitest). 하나만: npx vitest run tests/unit/mergeMidi.test.ts
 npm run test:e2e      # 화면 전체 흐름 (Playwright, 모의 백엔드). 하나만: npm run test:e2e -- -g "Solo"
-npx prettier --check app components utils hooks lib   # 포맷 검사 (Tailwind 클래스 정렬 플러그인 포함)
+npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검사만: npm run format:check
 ```
 
-ESLint 설정은 없다. `components/ui/form.tsx`, `components/ui/skeleton.tsx`, `hooks/use-toast.ts`는 원래부터 Prettier 검사에 걸린다.
+`.github/workflows/ci.yml`이 푸시할 때마다 포맷·린트·타입 검사, 단위 테스트, E2E(빌드 포함)를 돌린다.
+
+린트는 경고도 실패로 친다. 규칙을 들이기 전부터 있던 React Hook 지적은 `eslint-suppressions.json`에 적혀 있고 새로 생긴 것만 실패한다. 적힌 지적을 고쳤으면 `npm run lint -- --prune-suppressions`로 지운다. 새 지적을 이 파일에 더하지 않는다.
 
 ## 환경 변수 (`.env.local`)
 
