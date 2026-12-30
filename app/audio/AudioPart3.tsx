@@ -16,10 +16,15 @@ import {
 } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 
+const optionalWholeNumber = z
+  .int()
+  .min(0, "Number must be greater than or equal to 0")
+  .optional();
+
 const formSchema = z.object({
-  start_time: z.number().int().min(0).optional(),
-  end_time: z.number().int().min(0).optional(),
-  tempo: z.number().int().min(0).optional(),
+  start_time: optionalWholeNumber,
+  end_time: optionalWholeNumber,
+  tempo: optionalWholeNumber,
 });
 
 export default function AudioPart3({

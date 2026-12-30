@@ -298,3 +298,29 @@ test("편집: 패닝 손잡이를 끌면 값이 따라온다", async ({ page }) 
   await page.mouse.move(x - 15, y);
   await expect(value).toHaveText(released);
 });
+
+test("시각과 템포에 음수를 넣으면 알리고 제출하지 않는다", async ({ page }) => {
+  await resetBackend(page);
+  await page.goto("/audio");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles("public/audio/demo.mp3");
+  await page.getByText("Solo", { exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+
+  const fields = ["Start Time", "End Time", "Tempo"];
+  for (const field of fields) await page.getByLabel(field).fill("-1");
+  await page.getByRole("button", { name: "Transcribe" }).click();
+  const message = page.getByText("Number must be greater than or equal to 0");
+  await expect(message).toHaveCount(3);
+
+  // 고치면 문구가 사라지고, 비워 둔 칸은 문제 삼지 않는다
+  await page.getByLabel("Start Time").fill("0");
+  await page.getByLabel("End Time").fill("");
+  await page.getByLabel("Tempo").fill("120");
+  await expect(message).toHaveCount(0);
+  await page.getByRole("button", { name: "Transcribe" }).click();
+  await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible({
+    timeout: 20_000,
+  });
+});
