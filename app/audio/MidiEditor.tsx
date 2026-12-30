@@ -65,7 +65,7 @@ const MidiEditor = forwardRef(
     const isFirstKey = selectedMidi === 0;
     const isMidiComplete = stems.every(({ midi }) => midi.status === "ready");
 
-    const handleOpen: MouseEventHandler<HTMLButtonElement> = (_event) => {
+    const handleOpen: MouseEventHandler<HTMLButtonElement> = () => {
       setTimeout(() => {
         if (!midiAdjustments.current || !audioControls.current) return;
         if (midiAdjustments.current.dataset.state === "open") setMidiOpen(true);
@@ -236,5 +236,7 @@ const MidiEditor = forwardRef(
     );
   },
 );
+
+MidiEditor.displayName = "MidiEditor";
 
 export default MidiEditor;
