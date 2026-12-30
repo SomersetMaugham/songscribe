@@ -80,7 +80,9 @@ Here is a quick breakdown of all the main technologies used to create Songscribe
 - Libraries:
   - **[Tone.js](https://github.com/Tonejs/Tone.js)**- MIDI playblack and visualization
   - **[wavesurfer.js](https://github.com/katspaugh/wavesurfer.js)**- Waveform Visualization
-  - **[Flat Embed](https://github.com/FlatIO/embed-client)**- Embedded sheet music viewer
+  - **[webmscore](https://github.com/LibreScore/webmscore)** - MuseScore in WebAssembly, turns MIDI into sheet music (GPL)
+  - **[Verovio](https://github.com/rism-digital/verovio)** - Sheet music rendering (LGPL)
+  - **[Pretendard](https://github.com/orioncactus/pretendard)** - Korean font for PDF titles (OFL)
 
 **[Backend](https://github.com/gabe-serna/songscribe-api)**:
 

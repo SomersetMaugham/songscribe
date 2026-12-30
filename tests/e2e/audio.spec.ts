@@ -79,7 +79,15 @@ test("Full Band: 악보를 만들고 재생·표시·PDF·MusicXML을 내려받�
   await expect(playButton).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("svg g.note").first()).toBeVisible();
 
+  const pageNumber = page.getByText(/^\d+ \/ \d+$/);
+  await expect(pageNumber).toHaveText(/^1 \/ (?:[2-9]|[1-9]\d+)$/);
+  const totalPages = (await pageNumber.textContent())!.split(" / ")[1];
+
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(pageNumber).toHaveText(`2 / ${totalPages}`);
+
   await playButton.click();
+  await expect(pageNumber).toHaveText(`1 / ${totalPages}`);
   await expect(
     page
       .locator('svg g.note[style*="202, 138, 4"], svg g.note[style*="ca8a04"]')

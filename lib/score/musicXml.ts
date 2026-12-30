@@ -94,6 +94,54 @@ function buildSpellingTable(
   return table;
 }
 
+const G2_CLEF = '<clef number="1"><sign>G</sign><line>2</line></clef>';
+const F4_CLEF = '<clef number="2"><sign>F</sign><line>4</line></clef>';
+
+function fixPartClefs(partXml: string): string {
+  let seenAttributes = false;
+  return partXml.replace(
+    /(<attributes(?=\s|>)[^>]*>)([\s\S]*?)(<\/attributes>)(\s*)/g,
+    (
+      _match,
+      open: string,
+      inner: string,
+      close: string,
+      trailingWs: string,
+    ) => {
+      if (!seenAttributes) {
+        seenAttributes = true;
+        if (!/<staves(?=\s|>)[^>]*>\s*2\s*<\/staves>/.test(inner)) {
+          return `${open}${inner}${close}${trailingWs}`;
+        }
+        let replaced = false;
+        let nextInner = inner.replace(
+          /\s*(?:<clef(?=\s|>)[^>]*>[\s\S]*?<\/clef>|<clef(?=\s|\/)[^>]*\/>)/g,
+          (clefMatch) => {
+            if (replaced) return "";
+            replaced = true;
+            const indent = /^\s*/.exec(clefMatch)?.[0] ?? "";
+            return `${indent}${G2_CLEF}${indent}${F4_CLEF}`;
+          },
+        );
+        if (!replaced) {
+          nextInner = nextInner.replace(
+            /(<staves(?=\s|>)[^>]*>\s*2\s*<\/staves>)/,
+            (stavesTag) => `${stavesTag}${G2_CLEF}${F4_CLEF}`,
+          );
+        }
+        return `${open}${nextInner}${close}${trailingWs}`;
+      }
+
+      const nextInner = inner.replace(
+        /\s*(?:<clef(?=\s|>)[^>]*>[\s\S]*?<\/clef>|<clef(?=\s|\/)[^>]*\/>)/g,
+        "",
+      );
+      if (nextInner.trim() === "") return "";
+      return `${open}${nextInner}${close}${trailingWs}`;
+    },
+  );
+}
+
 export function correctMusicXml(
   xml: string,
   { title, key, parts }: { title: string; key: string; parts: PartInfo[] },
@@ -116,11 +164,11 @@ export function correctMusicXml(
       return block
         .replace(
           /(<part-name(?:\s[^>]*)?>)[\s\S]*?(<\/part-name>)/,
-          `$1${escapedTitle}$2`,
+          (_, open: string, close: string) => `${open}${escapedTitle}${close}`,
         )
         .replace(
           /(<part-abbreviation(?:\s[^>]*)?>)[\s\S]*?(<\/part-abbreviation>)/,
-          `$1${escapedTitle}$2`,
+          (_, open: string, close: string) => `${open}${escapedTitle}${close}`,
         );
     },
   );
@@ -132,8 +180,10 @@ export function correctMusicXml(
     .replace(/<movement-title\b[^>]*\/>\s*/g, "")
     .replace(
       /(<score-partwise\b[^>]*>)/,
-      `$1\n  <work><work-title>${escapeXml(title)}</work-title></work>`,
-    );
+      (_, open: string) =>
+        `${open}\n  <work><work-title>${escapeXml(title)}</work-title></work>`,
+    )
+    .replace(/<part(?=\s|>)[^>]*>[\s\S]*?<\/part>/g, fixPartClefs);
 
   const fifths = fifthsOf(key);
   if (fifths === null) return result;

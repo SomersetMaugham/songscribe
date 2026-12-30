@@ -1,6 +1,7 @@
 import * as Tone from "tone";
 import { Midi } from "tonejs-midi-fix";
 import { isStemName, stemInfo, Voice } from "@/lib/stems";
+import { createDrumSynths, createVoiceSynth } from "./synthInit";
 import { DrumSynths, drumSynthForNote, triggerNote } from "./triggerNote";
 
 export interface ScorePlayer {
@@ -9,49 +10,6 @@ export interface ScorePlayer {
   stop(): void;
   dispose(): void;
   readonly seconds: number;
-}
-
-function createVoiceSynth(
-  voice: Voice,
-  destination: Tone.ToneAudioNode,
-): Tone.PolySynth | Tone.Sampler {
-  switch (voice) {
-    case "guitar":
-      return new Tone.Sampler({
-        urls: {
-          E2: "guitar-low-e-sample.mp3",
-          A2: "guitar-a-sample.mp3",
-          D3: "guitar-d-sample.mp3",
-          G3: "guitar-g-sample.mp3",
-          B3: "guitar-b-sample.mp3",
-          E4: "guitar-high-e-sample.mp3",
-        },
-        baseUrl: "/audio/guitar-samples/",
-      }).connect(destination);
-    case "bass":
-      return new Tone.Sampler({
-        urls: { Db3: "bass-sample.wav" },
-        baseUrl: "/audio/",
-      }).connect(destination);
-    case "piano":
-      return new Tone.Sampler({
-        urls: {
-          C2: "piano_C2.mp3",
-          E2: "piano_E2.mp3",
-          Eb3: "piano_Eb3.mp3",
-          Gb3: "piano_F#3.mp3",
-          Ab4: "piano_Ab4.mp3",
-          D4: "piano_D4.mp3",
-          B4: "piano_B4.mp3",
-          Ab5: "piano_Ab5.mp3",
-          Db6: "piano_Db6.mp3",
-          G6: "piano_G6.mp3",
-        },
-        baseUrl: "/audio/piano-samples/",
-      }).connect(destination);
-    case "synth":
-      return new Tone.PolySynth(Tone.Synth).connect(destination);
-  }
 }
 
 export function createScorePlayer(
@@ -80,13 +38,7 @@ export function createScorePlayer(
 
   const getDrums = (): DrumSynths => {
     if (!drums) {
-      drums = {
-        kickSynth: new Tone.Player("/audio/kick-sample.mp3").connect(output),
-        tomSynth: new Tone.Player("/audio/tom-sample.mp3").connect(output),
-        snareSynth: new Tone.Player("/audio/snare-sample.mp3").connect(output),
-        hihatSynth: new Tone.Player("/audio/hihat-sample.mp3").connect(output),
-        crashSynth: new Tone.Player("/audio/crash-sample.wav").connect(output),
-      };
+      drums = createDrumSynths(output);
       nodes.push(
         drums.kickSynth,
         drums.tomSynth,
@@ -109,6 +61,8 @@ export function createScorePlayer(
   }
 
   let ready = false;
+  let loadPromise: Promise<void> | null = null;
+  let playSeq = 0;
   let wantPlay = false;
   let disposed = false;
 
@@ -155,12 +109,25 @@ export function createScorePlayer(
   return {
     async play() {
       if (disposed) return;
+      const seq = ++playSeq;
       wantPlay = true;
       if (!ready) {
-        await Promise.all([Tone.start(), Tone.loaded()]);
-        if (disposed || !wantPlay) return;
-        scheduleTracks();
-        ready = true;
+        if (!loadPromise) {
+          loadPromise = Promise.all([Tone.start(), Tone.loaded()]).then(
+            () => {
+              if (!disposed) {
+                scheduleTracks();
+                ready = true;
+              }
+            },
+            (err) => {
+              loadPromise = null;
+              throw err;
+            },
+          );
+        }
+        await loadPromise;
+        if (disposed || !wantPlay || seq !== playSeq) return;
       }
       transport.start();
     },

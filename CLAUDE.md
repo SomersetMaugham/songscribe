@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 개요
 
-Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 14(App Router) 웹 앱이다. 이 저장소는 **프론트엔드만** 담는다. 음원 분리·MIDI 변환은 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보 표시는 Flat.io API를 쓴다.
+Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 14(App Router) 웹 앱이다. 이 저장소는 **프론트엔드만** 담는다. 음원 분리·MIDI 변환은 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보는 브라우저 안에서 만든다. 실행 중에는 백엔드 외의 외부 서비스를 쓰지 않는다(빌드할 때만 `next/font`가 Google Fonts에서 글꼴을 받는다).
 
 ## 명령
 
@@ -25,9 +25,6 @@ ESLint 설정은 없다. `components/ui/form.tsx`, `components/ui/skeleton.tsx`,
 `.env.example`을 복사해 만든다. 빌드는 없어도 되지만 `/audio` 흐름은 아래 값과 실행 중인 백엔드가 있어야 동작한다. 로컬 백엔드 실행 명령은 `docs/PLAN.md`의 0단계에 있다. `tests/fixtures/backend/`는 실제 백엔드 응답이므로 손으로 고치지 않고 `generate.sh`로 다시 만든다.
 
 - `NEXT_PUBLIC_API_BASE_URL`: Python 백엔드 주소
-- `NEXT_PUBLIC_FLAT_APP_ID`: Flat 임베드용 앱 ID
-- `FLAT_API_KEY`: Flat REST API 키 (서버 전용). 이름에 `NEXT_PUBLIC_`을 붙이면 브라우저에 노출된다. 없으면 악보 없이 내보낸다
-- `CRON_SECRET`: `/api/cron` 인증용 (서버 전용)
 
 ## 아키텍처: `/audio` 파이프라인
 
@@ -36,8 +33,8 @@ ESLint 설정은 없다. `components/ui/form.tsx`, `components/ui/skeleton.tsx`,
 의존 방향은 `app` → `components` → `utils` → `lib` 한쪽이다(`hooks`와 `components/ui`의 토스트만 예외). `lib`은 React와 화면을 모르며 다른 폴더를 가져오지 않는다.
 
 - `lib/stems.ts`: 스템에 관한 모든 사실(이름, 표시 제목, 재생 음색, 병합 악기, 타악기 여부). 스템을 더하거나 바꿀 때는 이 파일만 고친다
-- `lib/api/`: 백엔드와 Flat 호출. 실패는 모두 `ApiError`(`status`, 서버에 닿지 못하면 `unreachable`)로 던지고, 사용자 문구는 호출한 화면이 정한다
-- `lib/server/flat.ts`: Flat REST 호출과 오래된 악보 삭제. API 키를 쓰므로 `app/api/`의 라우트에서만 가져온다
+- `lib/api/`: 백엔드 호출. 실패는 모두 `ApiError`(`status`, 서버에 닿지 못하면 `unreachable`)로 던지고, 사용자 문구는 호출한 화면이 정한다
+- `lib/score/`: 합친 MIDI를 MusicXML, SVG, PDF로 바꾼다
 - `lib/conversionQueue.ts`: 스템을 한 번에 하나씩 변환하는 큐
 
 공유 상태는 `AudioProvider`의 `useTranscription()`으로 읽는다. `stems`는 `{ name, audioBlob, midi }` 배열이고 `midi.status`는 `pending`·`ready`·`failed` 중 하나다. 전부 메모리에만 있어 새로고침하면 사라진다.
@@ -46,16 +43,21 @@ ESLint 설정은 없다. `components/ui/form.tsx`, `components/ui/skeleton.tsx`,
 2. **분리** (`separate()`): Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
 3. **MIDI 변환** (`startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않는다. 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
 4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다.
-5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `lib/api/flat.ts` → `POST /api/scores` → `ExportView`): 스템 MIDI를 합쳐 Flat에 public 악보로 올리고 임베드한다. 악보를 올리지 못해도 내보내기 화면으로 넘어가 파일은 받을 수 있다.
+5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `ExportView` → `lib/score/engraver.ts` → `SheetMusic`): 스템 MIDI를 합치고 악보를 만들어 보여 준다. 재생, PDF, MusicXML도 여기서 나온다. 악보 만들기에 실패해도 MIDI와 음원은 받을 수 있다.
 
-### Flat.io 악보 한도
+### 악보 만들기
 
-Flat이 402(악보 한도 초과)를 돌려주면 `lib/server/flat.ts`가 **만든 지 1시간이 지난 악보**를 오래된 것부터 최대 100개 지우고 한 번 재시도한다. `/api/cron`도 같은 함수를 쓰며 `vercel.json`에 따라 매일 05:00 UTC에 돈다. 실제 키로 로컬에서 실행하면 운영 악보가 지워질 수 있다.
+`webmscore`(MuseScore의 WebAssembly판)가 MIDI를 MusicXML과 PDF로 바꾸고, Verovio가 화면에 그린다. 각 단계가 필요한 이유는 `docs/LOCAL_SCORE.md`에 있다. 고치기 전에 읽는다.
+
+- 엔진 파일은 `predev`·`prebuild`가 `public/vendor/`로 복사한다. `import "webmscore"`를 쓰면 CDN에서 엔진을 받으므로 쓰지 않는다
+- 작업마다 Worker를 새로 만든다. 한 인스턴스로 파일을 두 번 열면 메모리 오류가 날 수 있다
+- 내려받는 MIDI는 원래 합친 MIDI이고, 16분음표 격자에 맞춘 MIDI는 악보에만 쓴다
+- `webmscore`는 GPL이다. 앱을 공개 배포하면 GPL 조건을 따라야 한다
 
 ## 주의할 점
 
-- `tests/e2e/`는 프로덕션 빌드를 띄우고 `tests/fixtures/backend/`로 답하는 모의 백엔드(4010번)를 쓴다. 실제 백엔드와 Flat은 필요 없다.
-- `PianoRoll`은 드럼 음 이름(`D2` = 스네어 등)을 샘플에 직접 연결하고, 모르는 음은 킥으로 친다.
+- `tests/e2e/`는 프로덕션 빌드를 띄우고 `tests/fixtures/backend/`로 답하는 모의 백엔드(4010번)를 쓴다. 실제 백엔드는 필요 없다. 127.0.0.1 외의 주소에 요청하면 실패한다.
+- `utils/triggerNote.ts`는 드럼 음 이름(`D2` = 스네어 등)을 샘플에 직접 연결하고, 모르는 음은 킥으로 친다.
 - `MidiSlider`의 `name`은 `MidiEditor`가 읽는 FormData 키(`note_segmentation` 등)로 이어진다. 주파수 슬라이더의 값은 Hz가 아니라 `utils/sliderFrequencyScaling.ts` 배열의 인덱스다.
 - MIDI 파싱에는 `@tonejs/midi`가 아니라 `tonejs-midi-fix`를 쓴다.
 - `cn`은 `@/lib/utils`에서 가져온다(shadcn/ui 설정 기준). `utils/cn.ts`는 쓰이지 않는 중복이다.

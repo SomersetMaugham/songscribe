@@ -200,6 +200,7 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
       player.pause();
       setIsPlaying(false);
     } else {
+      setPage(timelinePageRef.current);
       setIsPlaying(true);
       try {
         await player.play();

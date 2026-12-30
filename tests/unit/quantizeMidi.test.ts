@@ -16,7 +16,7 @@ describe("quantizeMidi", () => {
     const midi = new Midi();
     const step = midi.header.ppq / 4;
     const track = midi.addTrack();
-    track.addNote({ midi: 60, ticks: 55, durationTicks: 10 });
+    track.addNote({ midi: 60, ticks: 10, durationTicks: 10 });
     track.addNote({
       midi: 62,
       ticks: step * 2 + 20,
@@ -42,17 +42,22 @@ describe("quantizeMidi", () => {
     track.addNote({ midi: 64, ticks: 20, durationTicks: step * 3 });
     // 뒤 음이 2칸에서 시작하므로 앞 음은 2칸에서 끊긴다
     track.addNote({ midi: 64, ticks: step * 2, durationTicks: step * 2 });
+    // 긴 음이 먼저 오고 짧은 음이 나중에 와도 긴 쪽(3칸)이 남는다
+    track.addNote({ midi: 65, ticks: 10, durationTicks: step * 3 });
+    track.addNote({ midi: 65, ticks: 20, durationTicks: step });
     // 다른 음높이는 겹쳐도 함께 유지된다
     track.addNote({ midi: 67, ticks: 0, durationTicks: step * 3 });
 
     const quantized = new Midi(quantizeMidi(bufferOf(midi)));
     const e4 = quantized.tracks[0].notes.filter((n) => n.midi === 64);
+    const f4 = quantized.tracks[0].notes.filter((n) => n.midi === 65);
     const g4 = quantized.tracks[0].notes.filter((n) => n.midi === 67);
 
     expect(e4.map((n) => [n.ticks, n.durationTicks])).toEqual([
       [0, step * 2],
       [step * 2, step * 2],
     ]);
+    expect(f4.map((n) => [n.ticks, n.durationTicks])).toEqual([[0, step * 3]]);
     expect(g4.map((n) => [n.ticks, n.durationTicks])).toEqual([[0, step * 3]]);
   });
 
