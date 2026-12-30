@@ -45,6 +45,7 @@ const MidiEditor = forwardRef(
 
     const midiAdjustments = useRef<HTMLButtonElement>(null);
     const audioControls = useRef<HTMLButtonElement>(null);
+    const forwardButton = useRef<HTMLButtonElement>(null);
 
     const [midiVolume, setMidiVolume] = useState(50);
     const [midiPan, setMidiPan] = useState(0);
@@ -212,35 +213,41 @@ const MidiEditor = forwardRef(
             {!midiOpen && (
               <div className="flex flex-row max-xl:mt-4 max-xl:items-center max-xl:justify-center max-xl:space-x-8 xl:flex-col xl:space-y-4">
                 {!isFirstKey && (
-                  <AccordionItem
-                    value="back"
-                    onClick={() => selectStem(selectedMidi - 1)}
-                    className="button-secondary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl border-2 border-border px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectStem(selectedMidi - 1);
+                      // 첫 스템에서는 이 버튼이 사라지므로 옆의 Next(Export)로 간다
+                      if (selectedMidi === 1) forwardButton.current?.focus();
+                    }}
+                    className="button-secondary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl border-2 border-border px-6 py-2 font-sans text-base shadow-md transition-colors xl:max-w-[300px]"
                   >
                     Back <ArrowLeft className="size-4" />
-                  </AccordionItem>
+                  </button>
                 )}
                 {!isLastKey ? (
-                  <AccordionItem
-                    value="next"
+                  <button
+                    ref={forwardButton}
+                    type="button"
                     onClick={() => selectStem(selectedMidi + 1)}
-                    className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
+                    className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 font-sans text-base shadow-md transition-colors xl:max-w-[300px]"
                   >
                     Next <ArrowRight className="size-4" />
-                  </AccordionItem>
+                  </button>
                 ) : (
-                  <AccordionItem
-                    value="export"
+                  <button
+                    ref={forwardButton}
+                    type="button"
                     aria-disabled={!isMidiComplete}
                     onClick={() => {
                       if (!isMidiComplete || isSubmitting) return;
                       setPageUpdate(!pageUpdate);
                       startMerge();
                     }}
-                    className={`flex w-full items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px] ${isMidiComplete ? "button-action cursor-pointer" : "button-action-disabled cursor-default"}`}
+                    className={`flex w-full items-center justify-center gap-2 rounded-3xl px-6 py-2 font-sans text-base shadow-md transition-colors xl:max-w-[300px] ${isMidiComplete ? "button-action cursor-pointer" : "button-action-disabled cursor-default"}`}
                   >
                     {!isSubmitting ? "Export" : "Exporting..."}
-                  </AccordionItem>
+                  </button>
                 )}
               </div>
             )}

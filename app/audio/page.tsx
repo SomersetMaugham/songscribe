@@ -24,6 +24,18 @@ export default function Page() {
     };
   }, []);
 
+  // 누른 버튼이 화면과 함께 사라지면 초점을 잃는다. 새 화면의 제목(분리 중에는 진행 표시)에서 이어 가게 한다
+  const focusHeading = () => {
+    if (document.activeElement !== document.body) return;
+    const screen = screenRef.current;
+    const heading =
+      screen?.querySelector("h1") ??
+      screen?.querySelector<HTMLElement>("[role=status]");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  };
+
   const renderScreen = () => {
     switch (step) {
       case "editing":
@@ -47,6 +59,7 @@ export default function Page() {
           nodeRef={screenRef}
           timeout={700}
           classNames="fade"
+          onEntering={focusHeading}
         >
           {renderScreen()}
         </CSSTransition>

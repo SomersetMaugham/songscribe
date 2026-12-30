@@ -162,7 +162,9 @@ const PianoRoll: React.FC<PianoRollProps> = ({
           {/* Notes Container */}
           <div
             ref={notesContainerRef}
-            tabIndex={-1}
+            tabIndex={0}
+            role="region"
+            aria-label={`${title} piano roll`}
             className="h-full w-full overflow-x-hidden overflow-y-scroll"
             onScroll={syncScroll}
           >
@@ -177,6 +179,7 @@ const PianoRoll: React.FC<PianoRollProps> = ({
 
       <div className="mt-[10px]">
         <Button
+          aria-label={isPlaying ? "Pause" : "Play"}
           onClick={isPlaying ? stopMidi : playMidi}
           className="button-primary h-auto translate-y-4 rounded-xl bg-accent px-6 py-1 leading-none shadow-md *:size-6 *:stroke-yellow-500 dark:shadow-stone-950 dark:*:stroke-yellow-700"
         >

@@ -22,23 +22,25 @@ const AccordionTrigger = React.forwardRef<
     hideChevron?: boolean;
   }
 >(({ className, children, hideChevron, ...props }, ref) => (
-  <AccordionPrimitive.Header className="flex">
-    <AccordionPrimitive.Trigger
-      ref={ref}
-      className={cn(
-        "z-30 flex flex-1 items-center justify-between py-2 font-medium transition-all [&[data-state=open]>svg]:rotate-180",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <ChevronDown
+  <AccordionPrimitive.Header asChild>
+    <h2 className="flex">
+      <AccordionPrimitive.Trigger
+        ref={ref}
         className={cn(
-          "h-4 w-4 shrink-0 transition-transform duration-200",
-          hideChevron && "hidden",
+          "z-30 flex flex-1 items-center justify-between py-2 font-medium transition-all [&[data-state=open]>svg]:rotate-180",
+          className,
         )}
-      />
-    </AccordionPrimitive.Trigger>
+        {...props}
+      >
+        {children}
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 transition-transform duration-200",
+            hideChevron && "hidden",
+          )}
+        />
+      </AccordionPrimitive.Trigger>
+    </h2>
   </AccordionPrimitive.Header>
 ));
 AccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName;

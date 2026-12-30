@@ -10,6 +10,7 @@ export default function Bass({ className }: Props) {
     <svg
       // Set default styles and allow overrides via className
       className={`fill-none ${stroke} stroke-2 ${className}`}
+      aria-hidden
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       width="24"
@@ -17,7 +18,6 @@ export default function Bass({ className }: Props) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <title>bass-svg</title>
       <g id="Layer 1">
         <path fillRule="evenodd" d="m11.5 12.5l4.9-4.9" />
         <path

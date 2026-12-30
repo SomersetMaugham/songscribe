@@ -19,15 +19,14 @@ export default function AudioMixer({ name, controls }: Props) {
 
   return (
     <div className="flex h-full w-max flex-col-reverse items-center justify-center">
-      <PanKnob value={pan} setValue={setPan} />
-      <Label htmlFor={htmlName} className="font-heading mt-4 font-bold">
-        {name}
-      </Label>
+      <PanKnob label={`${name} panning`} value={pan} setValue={setPan} />
+      <Label className="font-heading mt-4 font-bold">{name}</Label>
       <p className="w-14 text-center text-card-foreground select-none">
         {volume}
       </p>
       <Slider
         name={htmlName}
+        aria-label={`${name} volume`}
         min={0}
         max={100}
         step={5}

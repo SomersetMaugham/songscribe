@@ -30,7 +30,7 @@ export default function BenefitCard({
         <CardTitle className="font-heading mt-2 text-2xl font-semibold text-foreground max-sm:leading-tight sm:text-3xl xl:text-4xl">
           {title}
         </CardTitle>
-        <CardDescription className="font-heading mt-1.5 text-base font-bold text-yellow-600 sm:text-lg xl:text-xl dark:text-yellow-500">
+        <CardDescription className="font-heading mt-1.5 text-base font-bold text-yellow-700 sm:text-lg xl:text-xl dark:text-yellow-500">
           {subtitle}
         </CardDescription>
       </CardHeader>

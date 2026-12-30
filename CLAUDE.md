@@ -59,6 +59,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 ## 주의할 점
 
+- 누르는 것은 `div`나 아이콘의 `onClick`이 아니라 `button`으로 만들고, 아이콘뿐이면 `aria-label`을 붙인다. E2E가 두 테마의 모든 화면을 axe로 검사하고, 키보드만으로 업로드부터 내려받기까지 간다. 화면이 바뀌면 `page.tsx`가 새 화면의 `h1`(없으면 `role="status"`)로 초점을 옮기므로 새 화면에도 둘 중 하나가 있어야 한다.
 - `tests/e2e/`는 프로덕션 빌드를 띄우고 `tests/fixtures/backend/`로 답하는 모의 백엔드(4010번)를 쓴다. 실제 백엔드는 필요 없다. 127.0.0.1 외의 주소에 요청하면 실패한다.
 - `utils/triggerNote.ts`는 드럼 음 이름(`D2` = 스네어 등)을 샘플에 직접 연결하고, 모르는 음은 킥으로 친다.
 - `MidiSlider`의 `name`은 `MidiEditor`가 읽는 FormData 키(`note_segmentation` 등)로 이어진다. 주파수 슬라이더의 값은 Hz가 아니라 `utils/sliderFrequencyScaling.ts` 배열의 인덱스다.

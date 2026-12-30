@@ -50,10 +50,12 @@ export default function MidiSlider({
 
   return (
     <span className={className}>
-      <Label htmlFor={htmlName}>{name}</Label>
+      <Label>{name}</Label>
       <div className="mt-1 flex h-max items-center justify-center gap-4">
         <Slider
           name={htmlName}
+          aria-label={name}
+          aria-valuetext={`${displayValue}`}
           value={[value]}
           max={outputNote ? frequencies.length - 1 : max}
           min={outputNote ? 0 : min}

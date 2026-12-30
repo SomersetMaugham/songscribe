@@ -235,6 +235,9 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
     <div className="flex h-[400px] w-full max-w-[800px] flex-col overflow-hidden rounded-2xl bg-accent shadow-lg xl:h-[565.6px] dark:shadow-stone-950">
       <div
         ref={paperRef}
+        tabIndex={0}
+        role="region"
+        aria-label="Sheet music"
         className="flex-1 overflow-x-hidden overflow-y-auto bg-white text-black"
       >
         <div ref={svgHostRef} className="w-full" />

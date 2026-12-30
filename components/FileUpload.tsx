@@ -56,10 +56,13 @@ export default function FileUpload({ setFile }: Props) {
         className="size-16 dark:opacity-30 dark:saturate-200"
       />
       <p className="text-sm text-muted-foreground select-none lg:text-base">
-        Drag files here or{" "}
-        <span className="cursor-pointer font-semibold text-yellow-600 dark:text-yellow-700">
+        Drag files here or {/* 누르면 바깥 상자의 onClick이 파일 창을 연다 */}
+        <button
+          type="button"
+          className="font-semibold text-yellow-800 dark:text-yellow-500"
+        >
           browse
-        </span>
+        </button>
       </p>
       <p className="text-xs text-muted-foreground select-none">
         MP3, WAV, OGG or FLAC

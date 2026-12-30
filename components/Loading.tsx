@@ -9,7 +9,7 @@ interface Props {
 
 export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
   const [infoTrigger, setInfoTrigger] = useState(true);
-  const infoRef = useRef<HTMLHeadingElement>(null);
+  const infoRef = useRef<HTMLParagraphElement>(null);
   const [index, setIndex] = useState(() =>
     Math.floor(Math.random() * infoList.length),
   );
@@ -44,9 +44,15 @@ export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
 
   return (
     <>
-      <div className="relative flex items-center text-center text-3xl font-bold transition-all lg:text-4xl">
+      <div
+        role="status"
+        className="relative flex items-center text-center text-3xl font-bold transition-all lg:text-4xl"
+      >
         <span>{text}</span>
-        <span className="absolute ml-2 flex translate-x-28 lg:translate-x-36">
+        <span
+          aria-hidden
+          className="absolute ml-2 flex translate-x-28 lg:translate-x-36"
+        >
           {dots}
         </span>
       </div>
@@ -58,12 +64,12 @@ export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
         onExited={changeInfo}
         unmountOnExit
       >
-        <h2
+        <p
           ref={infoRef}
           className="font-body leading-wide h-20 max-w-[50ch] text-center text-base text-card-foreground italic"
         >
           {infoList[index]}
-        </h2>
+        </p>
       </CSSTransition>
     </>
   );
