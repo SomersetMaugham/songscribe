@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 const modes: SeparationMode[] = ["Solo", "Duet", "Small Band", "Full Band"];
 
 export default function AudioPart2() {
-  const { audioForm, setAudioForm } = useTranscription();
+  const { chooseMode } = useTranscription();
   const [hoveredMode, setHoveredMode] = useState<SeparationMode | null>(null);
   const [selectedMode, setSelectedMode] = useState<SeparationMode | null>(null);
 
@@ -18,10 +18,7 @@ export default function AudioPart2() {
 
   function handleModeSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setAudioForm({
-      ...audioForm,
-      separation_mode: selectedMode as SeparationMode,
-    });
+    if (selectedMode) chooseMode(selectedMode);
   }
 
   return (

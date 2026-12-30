@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTranscription } from "@/app/audio/AudioProvider";
 
 export default function AudioPart1() {
-  const { setAudioForm } = useTranscription();
+  const { chooseSong } = useTranscription();
   const { toast } = useToast();
 
   function handleSongLinkSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -15,7 +15,7 @@ export default function AudioPart1() {
     const songLink = formData.get("song-link") as string;
 
     if (isValidYouTubeUrl(songLink)) {
-      setAudioForm({ audio_link: songLink });
+      chooseSong({ audio_link: songLink });
     } else {
       toast({
         variant: "destructive",
@@ -47,7 +47,7 @@ export default function AudioPart1() {
       </span>
       <FileUpload
         setFile={(file) => {
-          if (file) setAudioForm({ audio_file: file });
+          if (file) chooseSong({ audio_file: file });
         }}
       />
     </div>

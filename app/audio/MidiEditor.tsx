@@ -24,14 +24,17 @@ import {
 } from "@/components/ui/accordion";
 import sliderFrequencyScaling from "@/utils/sliderFrequencyScaling";
 
-interface Props {
-  onExport: () => void;
-}
-
 const MidiEditor = forwardRef(
-  ({ onExport }: Props, ref: React.ForwardedRef<HTMLDivElement>) => {
-    const { stems, regenerate, audioForm, songName, finalMidiFile, songKey } =
-      useTranscription();
+  (_props, ref: React.ForwardedRef<HTMLDivElement>) => {
+    const {
+      stems,
+      regenerate,
+      finishEditing,
+      audioForm,
+      songName,
+      finalMidiFile,
+      songKey,
+    } = useTranscription();
     const [selectedMidi, setSelectedMidi] = useState<number>(0);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pageUpdate, setPageUpdate] = useState(false);
@@ -117,7 +120,7 @@ const MidiEditor = forwardRef(
         );
         finalMidiFile.current = combinedMidiBuffer;
         songKey.current = key;
-        onExport();
+        finishEditing();
       } catch (error) {
         console.error("Failed to merge midi files:", error);
         showExportError("Failed to merge midi files.");

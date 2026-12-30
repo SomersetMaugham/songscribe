@@ -1,24 +1,47 @@
 "use client";
-import { convertToMidi } from "@/lib/api/backend";
+import {
+  convertToMidi,
+  downloadYouTubeAudio,
+  separate,
+} from "@/lib/api/backend";
 import { createConversionQueue } from "@/lib/conversionQueue";
 import type { MidiState, Stem, StemName } from "@/lib/stems";
-import { AudioFormData, MidiAdjustments } from "@/lib/types";
+import type {
+  AudioFormData,
+  MidiAdjustments,
+  SeparationMode,
+} from "@/lib/types";
+import getTempo from "@/utils/getTempo";
 import React, {
   createContext,
   MutableRefObject,
   ReactNode,
   useContext,
   useEffect,
+  useReducer,
   useRef,
   useState,
 } from "react";
+import {
+  flowReducer,
+  initialFlow,
+  Options,
+  Song,
+  Step,
+} from "@/app/audio/audioFlow";
 
 interface Transcription {
+  step: Step;
   audioForm: AudioFormData;
-  setAudioForm: React.Dispatch<React.SetStateAction<AudioFormData>>;
+  chooseSong: (song: Song) => void;
+  chooseMode: (mode: SeparationMode) => void;
+  /**
+   * 음원을 스템으로 나누고 MIDI 변환을 시작한다.
+   * 실패하면 처음 단계로 돌아가고 오류를 던진다.
+   */
+  transcribe: (options: Options) => Promise<void>;
+  finishEditing: () => void;
   stems: Stem[];
-  /** 분리한 스템을 받아 차례로 MIDI 변환을 시작한다. */
-  startConversion: (stems: Stem[], tempo: number) => void;
   /** 스템 하나를 다시 변환한다. 실패한 변환의 재시도에도 쓴다. */
   regenerate: (stem: Stem, adjustments?: MidiAdjustments) => void;
   /** 확장자를 뺀 음원 파일 이름. 내려받는 파일의 이름이 된다. */
@@ -36,14 +59,24 @@ export function useTranscription(): Transcription {
 }
 
 export const AudioProvider = ({ children }: { children: ReactNode }) => {
-  const [audioForm, setAudioForm] = useState<AudioFormData>({});
+  const [{ step, form: audioForm }, dispatch] = useReducer(
+    flowReducer,
+    initialFlow,
+  );
   const [stems, setStems] = useState<Stem[]>([]);
   const queue = useRef<ReturnType<typeof createConversionQueue> | null>(null);
   const songName = audioForm.audio_file?.name.split(".")[0] ?? "";
   const songKey = useRef("");
   const finalMidiFile = useRef<ArrayBuffer | null>(null);
 
-  useEffect(() => () => queue.current?.close(), []);
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      queue.current?.close();
+    };
+  }, []);
 
   const setMidi = (name: StemName, midi: MidiState) =>
     setStems((prev) =>
@@ -60,16 +93,45 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
     queue.current.addAll(separated);
   };
 
+  const transcribe = async (options: Options) => {
+    if (step !== "options") return;
+    dispatch({ type: "optionsSubmitted", options });
+    try {
+      const file =
+        audioForm.audio_file ??
+        (await downloadYouTubeAudio(audioForm.audio_link!));
+      const tempo = options.tempo || (await getTempo(file));
+      const separated = await separate({
+        file,
+        mode: audioForm.separation_mode!,
+        tempo,
+        startTime: options.start_time,
+        endTime: options.end_time,
+      });
+      // 기다리는 사이에 화면을 떠났으면 결과를 쓸 곳이 없다
+      if (!isMounted.current) return;
+      startConversion(separated, tempo);
+      dispatch({ type: "separated", file, tempo });
+    } catch (error) {
+      if (!isMounted.current) return;
+      dispatch({ type: "separationFailed" });
+      throw error;
+    }
+  };
+
   const regenerate = (stem: Stem, adjustments?: MidiAdjustments) =>
     queue.current?.addFirst(stem, adjustments);
 
   return (
     <TranscriptionContext.Provider
       value={{
+        step,
         audioForm,
-        setAudioForm,
+        chooseSong: (song) => dispatch({ type: "songChosen", song }),
+        chooseMode: (mode) => dispatch({ type: "modeChosen", mode }),
+        transcribe,
+        finishEditing: () => dispatch({ type: "exported" }),
         stems,
-        startConversion,
         regenerate,
         songName,
         songKey,

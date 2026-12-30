@@ -1,157 +1,74 @@
 "use client";
-import { useRef, useState } from "react";
-import { CSSTransition } from "react-transition-group";
+import { forwardRef } from "react";
 import { useTranscription } from "@/app/audio/AudioProvider";
+import type { Options, Step } from "@/app/audio/audioFlow";
 import AudioPart1 from "@/app/audio/AudioPart1";
 import AudioPart2 from "@/app/audio/AudioPart2";
 import AudioPart3 from "@/app/audio/AudioPart3";
-import getTempo from "@/utils/getTempo";
-import { downloadYouTubeAudio, separate } from "@/lib/api/backend";
 import { ApiError } from "@/lib/api/errors";
 import { useToast } from "@/hooks/use-toast";
 import Loading from "@/components/Loading";
 
-export default function AudioForm({
-  setFormComplete,
-}: {
-  setFormComplete: (value: boolean) => void;
-}) {
-  const { audioForm, setAudioForm, startConversion } = useTranscription();
-  const [isPart2Visible, setIsPart2Visible] = useState(false);
-  const [isPart3Visible, setIsPart3Visible] = useState(false);
-  const [isLoadingVisible, setisLoadingVisible] = useState(false);
-  const [isLoadingFinished, setisLoadingFinished] = useState(true);
-  const isPart1Complete =
-    audioForm.audio_file != undefined ||
-    audioForm.audio_link != undefined ||
-    !isLoadingFinished;
+interface Props {
+  /** 사라지는 동안에는 지금 단계가 아니라 이전 단계를 그려야 해서 밖에서 받는다. */
+  step: Exclude<Step, "editing" | "exported">;
+}
+
+const AudioForm = forwardRef<HTMLDivElement, Props>(({ step }, ref) => {
+  const { audioForm, transcribe } = useTranscription();
   const { toast } = useToast();
 
-  const part1Ref = useRef(null);
-  const part2Ref = useRef(null);
-  const part3Ref = useRef(null);
-  const loadingRef = useRef(null);
-
-  async function submitForm() {
+  async function handleSubmit(options: Options) {
     try {
-      const file =
-        audioForm.audio_file ??
-        (await downloadYouTubeAudio(audioForm.audio_link!));
-      const tempo = audioForm.tempo || (await getTempo(file));
-      setAudioForm((prev) => ({ ...prev, audio_file: file, tempo }));
-
-      const stems = await separate({
-        file,
-        mode: audioForm.separation_mode!,
-        tempo,
-        startTime: audioForm.start_time,
-        endTime: audioForm.end_time,
-      });
-      startConversion(stems, tempo);
+      await transcribe(options);
     } catch (error) {
-      setAudioForm({});
       toast({
         variant: "destructive",
         title: "Uh oh! Error Isolating Audio!",
         description: describeError(error, Boolean(audioForm.audio_link)),
       });
-    } finally {
-      setisLoadingVisible(false);
     }
   }
 
   return (
     <div className="mb-20 flex h-max">
-      <CSSTransition
-        nodeRef={part1Ref}
-        in={!isPart1Complete}
-        timeout={700}
-        classNames="fade"
-        unmountOnExit
-        onExited={() => setIsPart2Visible(true)}
+      <div
+        ref={ref}
+        className={`flex flex-col items-center justify-center ${step === "upload" ? "space-y-16" : "space-y-4"}`}
       >
-        <div
-          ref={part1Ref}
-          className="flex flex-col items-center justify-center space-y-16"
-        >
-          <h1 className="w-[15ch] text-center text-3xl font-bold md:w-auto md:text-4xl">
-            Upload the song you want to transcribe
-          </h1>
-          <AudioPart1 />
-        </div>
-      </CSSTransition>
-
-      <CSSTransition
-        nodeRef={part2Ref}
-        in={isPart2Visible && !audioForm.separation_mode}
-        timeout={700}
-        classNames="fade"
-        onExited={() => {
-          setIsPart2Visible(false);
-          setIsPart3Visible(true);
-        }}
-        unmountOnExit
-      >
-        <div
-          ref={part2Ref}
-          className="flex flex-col items-center justify-center space-y-4"
-        >
-          <h1 className="text-center text-3xl font-bold md:text-4xl">
-            Choose Isolation Mode
-          </h1>
-          <AudioPart2 />
-        </div>
-      </CSSTransition>
-
-      <CSSTransition
-        nodeRef={part3Ref}
-        in={isPart3Visible}
-        timeout={700}
-        classNames="fade"
-        onExited={() => {
-          setisLoadingVisible(true);
-          setisLoadingFinished(false);
-          submitForm();
-        }}
-        unmountOnExit
-      >
-        <div
-          ref={part3Ref}
-          className="flex flex-col items-center justify-center space-y-4"
-        >
-          <h1 className="text-center text-3xl font-bold lg:text-4xl">
-            Customize Optional Parameters
-          </h1>
-          <AudioPart3 setIsPart3Visible={setIsPart3Visible} />
-        </div>
-      </CSSTransition>
-
-      <CSSTransition
-        nodeRef={loadingRef}
-        in={isLoadingVisible}
-        timeout={700}
-        classNames="fade"
-        onExited={() => {
-          if (
-            audioForm.audio_file != undefined ||
-            audioForm.audio_link != undefined
-          ) {
-            setFormComplete(true);
-          }
-          setisLoadingFinished(true);
-        }}
-        unmountOnExit
-      >
-        <div
-          ref={loadingRef}
-          className="flex flex-col items-center justify-center space-y-4"
-        >
-          <Loading />
-        </div>
-      </CSSTransition>
+        {step === "upload" && (
+          <>
+            <h1 className="w-[15ch] text-center text-3xl font-bold md:w-auto md:text-4xl">
+              Upload the song you want to transcribe
+            </h1>
+            <AudioPart1 />
+          </>
+        )}
+        {step === "mode" && (
+          <>
+            <h1 className="text-center text-3xl font-bold md:text-4xl">
+              Choose Isolation Mode
+            </h1>
+            <AudioPart2 />
+          </>
+        )}
+        {step === "options" && (
+          <>
+            <h1 className="text-center text-3xl font-bold lg:text-4xl">
+              Customize Optional Parameters
+            </h1>
+            <AudioPart3 onSubmit={handleSubmit} />
+          </>
+        )}
+        {step === "separating" && <Loading />}
+      </div>
     </div>
   );
-}
+});
+
+AudioForm.displayName = "AudioForm";
+
+export default AudioForm;
 
 function describeError(error: unknown, fromYouTube: boolean): string {
   if (!(error instanceof ApiError)) return "Failed to isolate audio.";

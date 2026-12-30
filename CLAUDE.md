@@ -31,7 +31,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 ## 아키텍처: `/audio` 파이프라인
 
-핵심 기능은 모두 `app/audio/`의 한 페이지에서 일어난다. 단계 전환은 라우팅이 아니라 `CSSTransition`과 로컬 상태로 하며, 다음 단계가 이전 단계의 `onExited` 콜백에서 시작되는 곳이 많다. 전환을 고치면 제출 흐름도 깨질 수 있다.
+핵심 기능은 모두 `app/audio/`의 한 페이지에서 일어난다. 단계(`upload → mode → options → separating → editing → exported`)와 폼 값은 `app/audio/audioFlow.ts`의 reducer 하나가 정하고, 그 단계에서 일어날 수 없는 이벤트는 무시한다. 페이드는 `page.tsx`의 `SwitchTransition`이 `step`만 보고 처리하며 흐름에는 영향을 주지 않는다. 사라지는 0.7초 동안에도 이전 화면은 살아 있으므로, 화면 안에서 지금 단계를 알아야 하면 `useTranscription()`이 아니라 prop으로 받는다.
 
 의존 방향은 `app` → `components` → `utils` → `lib` 한쪽이다(`hooks`와 `components/ui`의 토스트만 예외). `lib`은 React와 화면을 모르며 다른 폴더를 가져오지 않는다.
 
@@ -42,9 +42,9 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 공유 상태는 `AudioProvider`의 `useTranscription()`으로 읽는다. `stems`는 `{ name, audioBlob, midi }` 배열이고 `midi.status`는 `pending`·`ready`·`failed` 중 하나다. 전부 메모리에만 있어 새로고침하면 사라진다.
 
-1. **입력** (`AudioForm` → `AudioPart1~3`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120).
+1. **입력** (`AudioForm` → `AudioPart1~3`, 제출은 `AudioProvider`의 `transcribe()`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120).
 2. **분리** (`separate()`): Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
-3. **MIDI 변환** (`startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않는다. 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
+3. **MIDI 변환** (`AudioProvider`의 `startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않는다. 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
 4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다. `PianoRoll`은 화면만 맡고, 그리기는 `utils/drawPianoRoll.ts`, 소리는 `hooks/use-roll-player.ts`(→ `utils/rollPlayer.ts`)가 맡는다. Transport는 악보 재생과 함께 쓰는 전역 하나라서, 자기가 시작한 재생만 멈춰야 한다.
 5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `ExportView` → `lib/score/engraver.ts` → `SheetMusic`): 스템 MIDI를 합치고 악보를 만들어 보여 준다. 재생, PDF, MusicXML도 여기서 나온다. 악보 만들기에 실패해도 MIDI와 음원은 받을 수 있다.
 
