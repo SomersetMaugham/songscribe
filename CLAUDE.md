@@ -10,6 +10,7 @@ Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 
 
 ```bash
 npm ci                # 의존성 설치 (package-lock.json 기준)
+npm run local         # 백엔드(Docker)와 프로덕션 빌드를 함께 켠다. Ctrl+C로 함께 끈다 (scripts/local.mjs)
 npm run dev           # 개발 서버 (localhost:3000)
 npm run build         # 프로덕션 빌드 (타입 검사 포함)
 npm run typecheck     # 타입 검사만

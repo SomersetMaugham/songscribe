@@ -12,6 +12,7 @@
     "prebuild": "node scripts/copy-score-engines.mjs",
     "build": "next build",
     "start": "next start",
+    "local": "node scripts/local.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
