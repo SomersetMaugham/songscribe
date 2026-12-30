@@ -50,6 +50,14 @@ That's why I made **Songscribe**, a tool for jumpstarting the transcription proc
 
 You can get started transcribing with Songscribe by visiting **[songscribe.xyz](https://songscribe.xyz)**.
 
+To run it on your own computer, install [Node.js](https://nodejs.org) 22 or later and [Docker](https://www.docker.com/products/docker-desktop/) with 10 GB of memory, then run this in the project folder:
+
+```bash
+npm run local
+```
+
+It starts the backend and the app, and opens your browser. The first run downloads about 4 GB. Press `Ctrl+C` to stop both.
+
 Here's a quick overview of how to use Songscribe:
 
 - Upload the song you want to transcribe

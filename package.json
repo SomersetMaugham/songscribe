@@ -1,6 +1,6 @@
 {
   "name": "songscribe",
-  "version": "1.2.1",
+  "version": "2.0.0",
   "author": "Gabriel Serna",
   "private": true,
   "engines": {
@@ -12,6 +12,7 @@
     "prebuild": "node scripts/copy-score-engines.mjs",
     "build": "next build",
     "start": "next start",
+    "local": "node scripts/local.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
