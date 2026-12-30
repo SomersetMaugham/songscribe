@@ -60,6 +60,7 @@
 - [x] `gabe-serna/songscribe`를 포크하고 `origin`(포크)과 `upstream`(원본)으로 정리
 - [x] 기존 Docker 백엔드를 로컬에서 실행(2026-12-30, Apple Silicon 에뮬레이션에서 동작). oMLX의 8000번과 겹치지 않게 8010번 사용:
       `docker run -d --name songscribe-api --platform linux/amd64 -e LIMIT_CPU=1 -p 127.0.0.1:8010:8000 gabeserna/songscribe-api:latest`
+      앱은 `http://localhost:3000`으로 연다. 백엔드가 이 주소만 허용해 `127.0.0.1:3000`에서는 CORS 오류가 난다. Docker 메모리 8GB에서 15초 구간은 분리됐지만 30초 구간은 메모리 부족으로 컨테이너가 종료됐다.
   - 15초 구간 분리: Duet 23초, Small Band 22초(둘 다 `LIMIT_CPU` 없이), Full Band 115초(`LIMIT_CPU=1`, 메모리 최대 3.5GiB). 스템당 MIDI 변환 약 4초
   - `LIMIT_CPU` 없이 Full Band를 돌리면 Docker 메모리 7.65GiB에서 메모리 부족으로 500 오류
 - [x] 짧은 음원으로 Solo·Duet·Small Band·Full Band를 돌려 응답(zip, MIDI)을 테스트 픽스처로 저장: `tests/fixtures/backend/`
