@@ -182,3 +182,23 @@ test("변환에 실패한 스템을 다시 시도할 수 있다", async ({ page 
   );
   expect(await conversions(page)).toHaveLength(2);
 });
+
+test("악보를 만드는 중에 화면을 떠나면 Worker를 끝낸다", async ({ page }) => {
+  await resetBackend(page);
+  // 엔진 응답을 붙잡아 두어 악보를 만드는 상태로 머문다
+  await page.route("**/vendor/**", () => {});
+  await submitSong(page, "Solo");
+  const exportButton = page.getByText("Export", { exact: true });
+  await expect(exportButton).toHaveAttribute("aria-disabled", "false", {
+    timeout: 20_000,
+  });
+  await exportButton.click();
+  await expect(page.getByText("Creating sheet music...")).toBeVisible();
+  // Tone.js의 타이머 Worker(blob:)는 세지 않는다
+  const scoreWorkers = () =>
+    page.workers().filter((worker) => worker.url().includes("/_next/")).length;
+  await expect.poll(scoreWorkers).toBe(1);
+  await page.locator('footer a[href="/"]').first().click();
+  await expect(page).toHaveURL("/");
+  await expect.poll(scoreWorkers).toBe(0);
+});

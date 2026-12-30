@@ -76,16 +76,16 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
   }, [syncDomHighlights]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setScore(null);
     setFailed(false);
     setPage(0);
     setIsPlaying(false);
     resetPlaybackCursor();
 
-    renderScore(musicXml)
+    renderScore(musicXml, controller.signal)
       .then((rendered) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         if (rendered.pages.length === 0) {
           setFailed(true);
           return;
@@ -93,13 +93,12 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
         setScore(rendered);
       })
       .catch((error) => {
+        if (controller.signal.aborted) return;
         console.error("Failed to render sheet music:", error);
-        if (!cancelled) setFailed(true);
+        setFailed(true);
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [musicXml, resetPlaybackCursor]);
 
   useEffect(() => {

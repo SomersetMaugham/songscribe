@@ -19,16 +19,24 @@ type WorkerResponse<T> = { ok: true; result: T } | { ok: false; error: string };
 
 const WORKER_TIMEOUT_MS = 60_000;
 
+interface RunOptions {
+  /** 중단하면 Worker를 끝내고 거부한다. */
+  signal?: AbortSignal;
+  transfer?: Transferable[];
+}
+
 function runWorker<T>(
   request: WorkerRequest,
-  transfer: Transferable[] = [],
+  { signal, transfer = [] }: RunOptions = {},
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    signal?.throwIfAborted();
     const worker = new Worker(new URL("./engine.worker.ts", import.meta.url));
     let settled = false;
 
     const cleanup = () => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
       // 한 인스턴스를 재사용하면 wasm 메모리가 깨지므로 작업마다 Worker를 끝낸다
       worker.terminate();
     };
@@ -39,6 +47,9 @@ function runWorker<T>(
       cleanup();
       reject(error instanceof Error ? error : new Error(String(error)));
     };
+
+    const abort = () => fail(signal?.reason);
+    signal?.addEventListener("abort", abort);
 
     const timer = setTimeout(
       () => fail(new Error("Score worker timed out")),
@@ -71,11 +82,12 @@ function runWorker<T>(
 export async function createMusicXml(
   midi: ArrayBuffer,
   { title, key, stems }: { title: string; key: string; stems: StemName[] },
+  signal?: AbortSignal,
 ): Promise<string> {
   const quantized = quantizeMidi(midi);
   const rawXml = await runWorker<string>(
     { type: "midiToXml", midi: quantized },
-    [quantized],
+    { signal, transfer: [quantized] },
   );
   if (!/<score-part\b/.test(rawXml)) {
     throw new Error("Score has no parts");
@@ -88,21 +100,22 @@ export async function createMusicXml(
 
   const corrected = correctMusicXml(rawXml, { title, key, parts });
   // 고친 MusicXML을 webmscore로 한 번 더 저장해 필요한 임시표를 붙인다
-  const withAccidentals = await runWorker<string>({
-    type: "xmlToXml",
-    xml: corrected,
-  });
+  const withAccidentals = await runWorker<string>(
+    { type: "xmlToXml", xml: corrected },
+    { signal },
+  );
 
   return removePercussionKeys(withAccidentals, parts);
 }
 
 export function renderScore(
   xml: string,
+  signal?: AbortSignal,
 ): Promise<{ pages: string[]; timeline: TimelineEntry[] }> {
-  return runWorker<{ pages: string[]; timeline: TimelineEntry[] }>({
-    type: "renderScore",
-    xml,
-  });
+  return runWorker<{ pages: string[]; timeline: TimelineEntry[] }>(
+    { type: "renderScore", xml },
+    { signal },
+  );
 }
 
 export async function createPdf(xml: string): Promise<Blob> {

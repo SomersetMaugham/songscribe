@@ -36,25 +36,29 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     setScoreState({ status: "loading" });
 
-    createMusicXml(midi, {
-      title: songName.current,
-      key: songKey.current,
-      stems: stems.map((stem) => stem.name),
-    })
+    createMusicXml(
+      midi,
+      {
+        title: songName.current,
+        key: songKey.current,
+        stems: stems.map((stem) => stem.name),
+      },
+      controller.signal,
+    )
       .then((musicXml) => {
-        if (!cancelled) setScoreState({ status: "ready", musicXml });
+        if (!controller.signal.aborted)
+          setScoreState({ status: "ready", musicXml });
       })
       .catch((error) => {
+        if (controller.signal.aborted) return;
         console.error("Failed to create sheet music:", error);
-        if (!cancelled) setScoreState({ status: "error" });
+        setScoreState({ status: "error" });
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [finalMidiFile, songKey, songName, stems]);
 
   const handleDownloadPdf = async () => {
