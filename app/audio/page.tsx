@@ -8,11 +8,13 @@ import MidiEditor from "./MidiEditor";
 import ExportView from "./ExportView";
 
 export default function Page() {
-  const { step } = useTranscription();
+  const { step, isSaved } = useTranscription();
+  const hasUnsavedWork = step !== "upload" && !isSaved;
   const screenRef = useRef<HTMLDivElement>(null);
 
-  // Warn user before leaving the page
+  // Warn user before losing work that cannot be restored
   useEffect(() => {
+    if (!hasUnsavedWork) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -22,7 +24,7 @@ export default function Page() {
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, []);
+  }, [hasUnsavedWork]);
 
   // 누른 버튼이 화면과 함께 사라지면 초점을 잃는다. 새 화면의 제목(분리 중에는 진행 표시)에서 이어 가게 한다
   const focusHeading = () => {

@@ -8,6 +8,7 @@ import {
 
 const file = new File([], "song.mp3");
 const events = {
+  restored: { type: "restored", form: { audio_file: file, tempo: 98 } },
   song: { type: "songChosen", song: { audio_link: "https://youtu.be/x" } },
   mode: { type: "modeChosen", mode: "Duet" },
   options: { type: "optionsSubmitted", options: { start_time: 5 } },
@@ -38,6 +39,13 @@ describe("flowReducer", () => {
     });
   });
 
+  it("저장한 작업은 바로 편집 단계로 연다", () => {
+    expect(play(events.restored)).toEqual({
+      step: "editing",
+      form: { audio_file: file, tempo: 98 },
+    });
+  });
+
   it("분리에 실패하면 입력을 비우고 처음으로 돌아간다", () => {
     const { song, mode, options, failed } = events;
     expect(play(song, mode, options, failed)).toEqual(initialFlow);
@@ -45,7 +53,13 @@ describe("flowReducer", () => {
 
   it("그 단계의 이벤트가 아니면 상태를 바꾸지 않는다", () => {
     const path = [events.song, events.mode, events.options, events.separated];
-    const allowed = ["song", "mode", "options", "separated|failed", "exported"];
+    const allowed = [
+      "song|restored",
+      "mode",
+      "options",
+      "separated|failed",
+      "exported",
+    ];
     allowed.forEach((names, index) => {
       const state = play(...path.slice(0, index));
       for (const [name, event] of Object.entries(events)) {

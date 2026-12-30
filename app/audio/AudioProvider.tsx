@@ -5,6 +5,14 @@ import {
   separate,
 } from "@/lib/api/backend";
 import { createConversionQueue } from "@/lib/conversionQueue";
+import {
+  deleteWork,
+  loadWork,
+  saveMidi,
+  saveWork,
+  SavedMidi,
+  SavedWork,
+} from "@/lib/savedWork";
 import type { MidiState, Stem, StemName } from "@/lib/stems";
 import type {
   AudioFormData,
@@ -33,6 +41,12 @@ import {
 interface Transcription {
   step: Step;
   audioForm: AudioFormData;
+  /** 전에 하던 작업. 없거나 읽지 못하면 null이다. */
+  savedWork: SavedWork | null;
+  /** 지금 작업이 브라우저에 저장되어 있어 화면을 떠나도 되는지. */
+  isSaved: boolean;
+  restoreWork: () => void;
+  discardWork: () => void;
   chooseSong: (song: Song) => void;
   chooseMode: (mode: SeparationMode) => void;
   /**
@@ -64,6 +78,10 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
     initialFlow,
   );
   const [stems, setStems] = useState<Stem[]>([]);
+  const [savedWork, setSavedWork] = useState<SavedWork | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+  const workId = useRef("");
+  const lastSave = useRef<Promise<unknown>>(Promise.resolve());
   const queue = useRef<ReturnType<typeof createConversionQueue> | null>(null);
   const songName = audioForm.audio_file?.name.split(".")[0] ?? "";
   const songKey = useRef("");
@@ -72,6 +90,9 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
   const isMounted = useRef(false);
   useEffect(() => {
     isMounted.current = true;
+    loadWork()
+      .then((work) => isMounted.current && setSavedWork(work))
+      .catch((error) => console.error("Failed to read saved work:", error));
     return () => {
       isMounted.current = false;
       queue.current?.close();
@@ -83,14 +104,67 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
       prev.map((stem) => (stem.name === name ? { ...stem, midi } : stem)),
     );
 
-  const startConversion = (separated: Stem[], tempo: number) => {
+  /** 차례로 저장한다. 저장하지 못해도 작업은 메모리에서 계속할 수 있다. */
+  const persist = (save: () => Promise<boolean>) => {
+    lastSave.current = lastSave.current.then(save).then(setIsSaved, (error) => {
+      console.error("Failed to save work:", error);
+      setIsSaved(false);
+    });
+  };
+
+  const persistMidi = (name: StemName, midi: SavedMidi) => {
+    const id = workId.current;
+    persist(() => saveMidi(id, name, midi));
+  };
+
+  const openQueue = (tempo: number) => {
     queue.current?.close();
     queue.current = createConversionQueue({
       convert: (stem, adjustments) => convertToMidi(stem, tempo, adjustments),
-      onChange: setMidi,
+      onChange: (name, midi) => {
+        setMidi(name, midi);
+        // 기다리거나 변환 중인 것은 저장된 그대로 두면 다음에 이어 한다
+        if (midi.status === "ready" || midi.status === "failed")
+          persistMidi(name, midi);
+      },
     });
-    setStems(separated);
-    queue.current.addAll(separated);
+    return queue.current;
+  };
+
+  const startConversion = (work: Omit<SavedWork, "id">, tempo: number) => {
+    // crypto.randomUUID는 https나 localhost에서만 쓸 수 있다
+    const id = `${Date.now()}-${Math.random()}`;
+    workId.current = id;
+    persist(() => saveWork({ id, ...work }).then(() => true));
+    setStems(work.stems);
+    openQueue(tempo).addAll(work.stems);
+  };
+
+  const restoreWork = () => {
+    if (step !== "upload" || !savedWork) return;
+    const { id, form, stems: saved } = savedWork;
+    workId.current = id;
+    setIsSaved(true);
+    setStems(saved);
+    dispatch({ type: "restored", form });
+
+    const conversions = openQueue(form.tempo!);
+    const unfinished: SavedWork["stems"] = [];
+    for (const stem of saved) {
+      if (stem.midi.status !== "pending") continue;
+      // 사용자가 값을 바꿔 다시 요청한 스템을 먼저 한다
+      if (stem.midi.adjustments)
+        conversions.addFirst(stem, stem.midi.adjustments);
+      else unfinished.push(stem);
+    }
+    conversions.addAll(unfinished);
+  };
+
+  const discardWork = () => {
+    // 정말 지워진 뒤에 화면에서 없앤다
+    deleteWork()
+      .then(() => setSavedWork(null))
+      .catch((error) => console.error("Failed to delete saved work:", error));
   };
 
   const transcribe = async (options: Options) => {
@@ -110,7 +184,13 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
       });
       // 기다리는 사이에 화면을 떠났으면 결과를 쓸 곳이 없다
       if (!isMounted.current) return;
-      startConversion(separated, tempo);
+      const form = { ...audioForm, ...options, audio_file: file, tempo };
+      const pending = separated.map(({ name, audioBlob }) => ({
+        name,
+        audioBlob,
+        midi: { status: "pending" as const },
+      }));
+      startConversion({ form, stems: pending }, tempo);
       dispatch({ type: "separated", file, tempo });
     } catch (error) {
       if (!isMounted.current) return;
@@ -119,14 +199,20 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const regenerate = (stem: Stem, adjustments?: MidiAdjustments) =>
+  const regenerate = (stem: Stem, adjustments?: MidiAdjustments) => {
+    persistMidi(stem.name, { status: "pending", adjustments });
     queue.current?.addFirst(stem, adjustments);
+  };
 
   return (
     <TranscriptionContext.Provider
       value={{
         step,
         audioForm,
+        savedWork,
+        isSaved,
+        restoreWork,
+        discardWork,
         chooseSong: (song) => dispatch({ type: "songChosen", song }),
         chooseMode: (mode) => dispatch({ type: "modeChosen", mode }),
         transcribe,

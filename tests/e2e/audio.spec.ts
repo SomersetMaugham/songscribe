@@ -761,5 +761,133 @@ for (const theme of ["light", "dark"]) {
       await page.getByText(panel, { exact: true }).click();
       await check(panel);
     }
+    await page.goto("/audio");
+    await expect(page.getByText("Continue your last song?")).toBeVisible();
+    await check("saved work");
   });
 }
+
+/** 화면을 떠나려 할 때 브라우저가 묻게 하는지 본다. */
+const warnsBeforeLeaving = (page: Page) =>
+  page.evaluate(
+    () => !dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  );
+
+/** `count`번째 변환부터 답하지 않는다. 새로고침한 뒤 돌려받은 함수를 부르면 다시 보낸다. */
+async function stallConversions(page: Page, count: number) {
+  let seen = 0;
+  await page.route("**/audio-to-midi", async (route) => {
+    seen += 1;
+    if (seen < count) await route.continue();
+  });
+  return () => page.unroute("**/audio-to-midi");
+}
+
+test("복구: 변환 중에 새로고침해도 남은 스템만 변환해 악보까지 간다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  const resume = await stallConversions(page, 3);
+  await submitSong(page, "Small Band");
+  await expect(page.getByText("2 of 4 ready")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await page.reload();
+  await resume();
+
+  await expect(page.getByText("demo.mp3")).toBeVisible();
+  await expect(page.getByText(/Small Band, 2 of 4 ready/)).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("4 of 4 ready")).toBeVisible({ timeout: 20_000 });
+  expect(await conversions(page)).toHaveLength(4);
+  expect((await conversions(page)).every((c) => c.form.tempo === "120")).toBe(
+    true,
+  );
+
+  await page.getByRole("button", { name: /^Other/ }).click();
+  await page.getByRole("button", { name: "Export" }).click();
+  await expect(page.locator("svg g.note").first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // 다 끝난 작업도 다시 열 수 있고, 백엔드에 다시 묻지 않는다
+  await page.reload();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("4 of 4 ready")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vocals" })).toBeVisible();
+  expect(await conversions(page)).toHaveLength(4);
+});
+
+test("복구: 값을 바꿔 다시 변환하던 스템은 그 값으로 이어 한다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  await submitSong(page, "Duet");
+  await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 20_000 });
+  const resume = await stallConversions(page, 1);
+  await page.getByText("Midi Adjustments").click();
+  await page.getByRole("slider", { name: "Confidence Threshold" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Regenerate" }).click();
+  await expect(page.getByText("1 of 2 ready")).toBeVisible();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await page.reload();
+  await resume();
+
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 20_000 });
+  const sent = await conversions(page);
+  expect(sent).toHaveLength(3);
+  expect(sent[2].form.frame_threshold).toBe("0.35");
+});
+
+test("복구: 실패한 변환은 실패한 채로 남고 다시 시도할 수 있다", async ({
+  page,
+}) => {
+  await resetBackend(page, { "/audio-to-midi": [500] });
+  await submitSong(page, "Duet");
+  await expect(page.getByText("1 of 2 ready, 1 failed")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await page.reload();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("1 of 2 ready, 1 failed")).toBeVisible();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 20_000 });
+});
+
+test("복구: 새 노래가 옛 작업을 대신하고, 지우면 다시 묻지 않는다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  await submitSong(page, "Duet");
+  await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 20_000 });
+  await submitSong(page, "Small Band");
+  await expect(page.getByText("4 of 4 ready")).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/audio");
+  await expect(page.getByText(/Small Band, 4 of 4 ready/)).toBeVisible();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Continue your last song?")).toBeHidden();
+  await expect(page.getByLabel("Upload a song link")).toBeFocused();
+  await page.reload();
+  await expect(page.getByText("Drag files here")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Continue your last song?")).toBeHidden();
+});
+
+test("복구: 저장하지 못해도 끝까지 가고, 떠나기 전에 알린다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+  });
+  await page.goto("/audio");
+  expect(await warnsBeforeLeaving(page)).toBe(false);
+  await submitSong(page, "Duet");
+  await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 20_000 });
+  expect(await warnsBeforeLeaving(page)).toBe(true);
+});

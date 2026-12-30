@@ -74,8 +74,13 @@ export async function convertToMidi(
   tempo: number,
   adjustments?: MidiAdjustments,
 ): Promise<Blob> {
+  // 백엔드는 이 이름으로 임시 파일을 만들고, 답한 뒤 다음 요청과 동시에 지운다.
+  // 이름이 같으면 새로고침으로 버려진 앞 요청의 정리가 새 요청의 파일까지 지운다
+  const id = Math.random().toString(36).slice(2);
   const response = await post("/audio-to-midi", {
-    audio_file: stem.audioBlob,
+    audio_file: new File([stem.audioBlob], `${stem.name}-${id}`, {
+      type: stem.audioBlob.type,
+    }),
     tempo: `${tempo}`,
     ...adjustments,
     percussion: stemInfo(stem.name).percussion ? "true" : undefined,

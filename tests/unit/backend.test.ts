@@ -51,6 +51,17 @@ test("드럼만 percussion으로 변환을 요청한다", async () => {
   expect(body.get("percussion")).toBe("true");
 });
 
+test("같은 스템도 요청마다 다른 파일 이름으로 보낸다", async () => {
+  const fetch = stubFetch(new Response("midi"));
+  await convertToMidi(drums, 120);
+  await convertToMidi(drums, 120).catch(() => {});
+  const names = fetch.mock.calls.map(
+    ([, init]) => ((init.body as FormData).get("audio_file") as File).name,
+  );
+  expect(names[0]).toMatch(/^drums-\w+$/);
+  expect(names[1]).not.toBe(names[0]);
+});
+
 test("오류 응답을 MIDI로 돌려주지 않는다", async () => {
   stubFetch(new Response("boom", { status: 500 }));
   const error = await convertToMidi(drums, 120).catch((e) => e);
