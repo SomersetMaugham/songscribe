@@ -96,7 +96,7 @@
    - [x] 1단계에서 남긴 React Hook 지적 26건 수정. 예외 파일(`eslint-suppressions.json`)은 삭제
 4. [ ] TypeScript 6. 7은 컴파일러 API를 쓰는 도구(`typescript-eslint` 등)의 지원을 확인한 뒤 결정
 5. [ ] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`는 제거하고 화면별 스크린샷 비교
-6. [ ] zod 4 + `@hookform/resolvers` 7
+6. [x] zod 4 + `@hookform/resolvers` 7. `npm audit` 0건
 7. [ ] wavesurfer 8: `normalize` 동작이 바뀌었다는 보고가 있으니 공식 릴리스 노트와 파형 모양 확인
 8. [ ] motion 15, lucide-react 1, `@studio-freight/lenis` → `lenis`
 
