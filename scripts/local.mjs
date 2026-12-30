@@ -1,6 +1,6 @@
 // 백엔드(Docker)와 앱을 함께 켠다. Ctrl+C를 누르면 함께 끈다.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { statSync } from "node:fs";
 import { connect } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -41,8 +41,8 @@ async function main() {
   }
   await ensureDocker();
 
-  if (!existsSync(resolve(root, "node_modules"))) {
-    console.log("Installing packages (first time only)...");
+  if (needsInstall()) {
+    console.log("Installing packages...");
     await run("npm", ["ci"]);
   }
 
@@ -73,6 +73,17 @@ async function main() {
   console.log("Press Ctrl+C to stop.");
   if (!process.argv.includes("--no-open")) openBrowser(`${appUrl}/audio`);
   await keepBackendRunning();
+}
+
+/** 처음이거나, 다른 버전으로 옮겨 패키지 목록이 바뀌었는지 본다. */
+function needsInstall() {
+  const changedAt = (path) =>
+    statSync(resolve(root, path), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  // npm이 설치를 마치면 두 번째 파일을 쓴다
+  return (
+    changedAt("package-lock.json") >
+    changedAt("node_modules/.package-lock.json")
+  );
 }
 
 async function ensureDocker() {
