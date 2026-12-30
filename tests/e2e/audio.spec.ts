@@ -517,3 +517,106 @@ test("분리를 기다리다 화면을 떠나면 MIDI 변환을 시작하지 않
   await page.waitForTimeout(1000);
   expect(await conversions(page)).toHaveLength(0);
 });
+
+test("곡의 길이를 보여 주고 잘못된 시각은 제출하지 않는다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  await page.goto("/audio");
+  await page.locator('input[type="file"]').setInputFiles(SONG);
+  await page.getByText("Solo", { exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByText(/^demo\.mp3 · 0:32 \(32 seconds\)/),
+  ).toBeVisible();
+
+  const start = page.getByLabel("Start Time");
+  const end = page.getByLabel("End Time");
+  await page.getByLabel("Tempo").fill("120");
+  await start.fill("20");
+  await end.fill("10");
+  await page.getByRole("button", { name: "Transcribe" }).click();
+  const order = page.getByText("End time must be after the start time");
+  await expect(order).toBeVisible();
+
+  // 다른 칸을 고쳐도 문구가 사라진다
+  await start.fill("2");
+  await expect(order).toHaveCount(0);
+  await end.fill("150");
+  await expect(
+    page.getByText("The song is only 32 seconds long"),
+  ).toBeVisible();
+  expect(await requests(page, "/align-audio")).toHaveLength(0);
+
+  await end.fill("12");
+  await page.getByRole("button", { name: "Transcribe" }).click();
+  await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible({
+    timeout: 20_000,
+  });
+  const [{ form }] = await requests(page, "/align-audio");
+  expect([form.start_time, form.end_time]).toEqual(["2", "12"]);
+});
+
+test("음원이 아닌 파일을 끌어다 놓으면 알리고 넘어가지 않는다", async ({
+  page,
+}) => {
+  await page.goto("/audio");
+  const drop = async (name: string) => {
+    const dataTransfer = await page.evaluateHandle((fileName) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(["x"], fileName));
+      return transfer;
+    }, name);
+    await page.getByText("Drag files here").dispatchEvent("drop", {
+      dataTransfer,
+    });
+  };
+  await drop("notes.pdf");
+  await expect(
+    page.getByText("Uh oh! Unsupported File!", { exact: true }),
+  ).toBeVisible();
+  await drop("SONG.MP3");
+  await expect(page.getByText("Choose Isolation Mode")).toBeVisible();
+});
+
+test("편집: 스템마다 변환 상태를 보여 주고, 누르면 그 스템으로 간다", async ({
+  page,
+}) => {
+  await resetBackend(page);
+  // 하나씩 풀어 주며 상태를 본다. 두 번째는 서버에 닿지 못한 것으로 한다
+  const waiting: ((ok: boolean) => void)[] = [];
+  await page.route("**/audio-to-midi", async (route) => {
+    const ok = await new Promise<boolean>((resolve) => waiting.push(resolve));
+    if (ok) await route.continue();
+    else await route.abort();
+  });
+  const answer = async (ok: boolean) => {
+    await expect.poll(() => waiting.length).toBe(1);
+    waiting.shift()!(ok);
+  };
+  const chip = (name: string) => page.getByRole("button", { name });
+
+  await submitSong(page, "Small Band");
+  await expect(chip("Vocals, converting")).toBeVisible({ timeout: 20_000 });
+  await expect(chip("Drums, waiting")).toBeVisible();
+  await expect(page.getByText("0 of 4 ready")).toBeVisible();
+
+  await answer(true);
+  await expect(chip("Vocals, ready")).toBeVisible();
+  await expect(chip("Drums, converting")).toBeVisible();
+  await answer(false);
+  await expect(page.getByText("1 of 4 ready, 1 failed")).toBeVisible();
+
+  await chip("Drums, failed").click();
+  await expect(page.getByRole("heading", { name: "Drums" })).toBeVisible();
+  await expect(
+    page.getByText("Make sure the backend server is running."),
+  ).toBeVisible();
+  // 다시 시도하면 기다리는 스템보다 먼저 변환한다
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(chip("Drums, waiting")).toBeVisible();
+  await answer(true);
+  await expect(chip("Drums, converting")).toBeVisible();
+  for (let i = 0; i < 2; i++) await answer(true);
+  await expect(page.getByText("4 of 4 ready")).toBeVisible();
+});

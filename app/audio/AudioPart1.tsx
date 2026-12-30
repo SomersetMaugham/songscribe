@@ -1,7 +1,7 @@
 "use client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import FileUpload from "@/components/FileUpload";
+import FileUpload, { AUDIO_EXTENSIONS } from "@/components/FileUpload";
 import { useToast } from "@/hooks/use-toast";
 import { useTranscription } from "@/app/audio/AudioProvider";
 
@@ -21,6 +21,21 @@ export default function AudioPart1() {
         variant: "destructive",
         title: "Uh oh! Invalid URL!",
         description: "Please input a valid YouTube URL.",
+      });
+    }
+  }
+
+  // 끌어다 놓은 파일에는 input의 accept가 적용되지 않는다
+  function handleFile(file: File | null) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (AUDIO_EXTENSIONS.some((extension) => name.endsWith(extension))) {
+      chooseSong({ audio_file: file });
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Uh oh! Unsupported File!",
+        description: "Please choose an MP3, WAV, OGG or FLAC file.",
       });
     }
   }
@@ -45,11 +60,7 @@ export default function AudioPart1() {
       <span className="font-heading mx-auto mt-4 block w-max font-semibold">
         OR
       </span>
-      <FileUpload
-        setFile={(file) => {
-          if (file) chooseSong({ audio_file: file });
-        }}
-      />
+      <FileUpload setFile={handleFile} />
     </div>
   );
 }
