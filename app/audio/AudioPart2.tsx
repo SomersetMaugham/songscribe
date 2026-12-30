@@ -26,27 +26,29 @@ export default function AudioPart2() {
       onSubmit={handleModeSubmit}
       className="flex w-full flex-col items-center justify-center"
     >
-      <TransitionGroup component={null} appear>
-        {modes.map((mode, index) => (
-          <CSSTransition
-            nodeRef={modeRefs[index]}
-            in={selectedMode != null}
-            key={mode}
-            timeout={700 + index * 200}
-            classNames="fade"
-          >
-            <ModeSelector
-              ref={modeRefs[index]}
-              index={index}
-              mode={mode}
-              selectedMode={selectedMode}
-              setSelectedMode={setSelectedMode}
-              hoveredMode={hoveredMode}
-              setHoveredMode={setHoveredMode}
-            />
-          </CSSTransition>
-        ))}
-      </TransitionGroup>
+      <div role="group" aria-label="Isolation mode" className="contents">
+        <TransitionGroup component={null} appear>
+          {modes.map((mode, index) => (
+            <CSSTransition
+              nodeRef={modeRefs[index]}
+              in={selectedMode != null}
+              key={mode}
+              timeout={700 + index * 200}
+              classNames="fade"
+            >
+              <ModeSelector
+                ref={modeRefs[index]}
+                index={index}
+                mode={mode}
+                selectedMode={selectedMode}
+                setSelectedMode={setSelectedMode}
+                hoveredMode={hoveredMode}
+                setHoveredMode={setHoveredMode}
+              />
+            </CSSTransition>
+          ))}
+        </TransitionGroup>
+      </div>
       <Button
         type="submit"
         className={`mt-4 w-full rounded-full bg-accent text-base font-semibold text-foreground shadow-lg hover:bg-accent max-lg:text-lg sm:max-lg:py-6 lg:w-3/4 dark:shadow-stone-950 ${selectedMode ? "transition-visible" : "transition-invisible"}`}

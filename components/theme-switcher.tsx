@@ -28,7 +28,8 @@ const ThemeSwitcher = () => {
         <Button
           variant="ghost"
           size={"sm"}
-          className="rounded-lg focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-border focus-visible:outline-solid"
+          aria-label="Change theme"
+          className="rounded-lg focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-ring focus-visible:outline-solid"
         >
           {theme === "light" ? (
             <Sun

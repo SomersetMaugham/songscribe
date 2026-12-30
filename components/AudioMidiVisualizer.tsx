@@ -2,7 +2,7 @@
 
 import PianoRoll from "@/components/PianoRoll";
 import { useWavesurfer } from "@wavesurfer/react";
-import { useEffect, useRef, useState } from "react";
+import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
@@ -137,6 +137,24 @@ export default function AudioMidiVisualizer({
     return () => clearTimeout(timer);
   }, [wavesurfer, isPlaying]);
 
+  // 재생 중에는 마우스와 마찬가지로 옮길 수 없다
+  const handleSeek = (event: KeyboardEvent) => {
+    if (!wavesurfer || duration === null || isPlaying) return;
+    const now = wavesurfer.getCurrentTime();
+    const next = {
+      ArrowLeft: now - 1,
+      ArrowDown: now - 1,
+      ArrowRight: now + 1,
+      ArrowUp: now + 1,
+      Home: 0,
+      End: duration,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    wavesurfer.setTime(Math.min(duration, Math.max(0, next)));
+  };
+  const seconds = ((progress / 100) * (duration ?? 0)).toFixed(0);
+
   return (
     <div className="flex h-full w-full max-w-[800px] flex-col justify-center">
       {!hideTitle && <h1 className="text-2xl font-bold">{title}</h1>}
@@ -184,6 +202,15 @@ export default function AudioMidiVisualizer({
         <div
           className={isPlaying ? "pointer-events-none" : "cursor-col-resize"}
           ref={containerRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="Playback position"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress)}
+          aria-valuetext={`${seconds} of ${(duration ?? 0).toFixed(0)} seconds`}
+          aria-disabled={isPlaying}
+          onKeyDown={handleSeek}
         />
       </div>
     </div>

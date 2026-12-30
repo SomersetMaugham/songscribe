@@ -31,23 +31,20 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
 
   useEffect(() => {
     const midi = finalMidiFile.current;
-    if (!midi) {
-      setScoreState({ status: "error" });
-      return;
-    }
-
     const controller = new AbortController();
-    setScoreState({ status: "loading" });
+    const musicXml = midi
+      ? createMusicXml(
+          midi,
+          {
+            title: songName,
+            key: songKey.current,
+            stems: stems.map((stem) => stem.name),
+          },
+          controller.signal,
+        )
+      : Promise.reject(new Error("There is no merged midi"));
 
-    createMusicXml(
-      midi,
-      {
-        title: songName,
-        key: songKey.current,
-        stems: stems.map((stem) => stem.name),
-      },
-      controller.signal,
-    )
+    musicXml
       .then((musicXml) => {
         if (!controller.signal.aborted)
           setScoreState({ status: "ready", musicXml });
@@ -84,6 +81,7 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
       ref={ref}
       className="flex w-full flex-col items-start justify-center max-xl:max-w-[800px] xl:flex-row xl:space-x-12"
     >
+      <h1 className="sr-only">Your sheet music</h1>
       {scoreState.status === "ready" ? (
         <SheetMusic
           musicXml={scoreState.musicXml}
@@ -112,77 +110,55 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
               Export
             </AccordionTrigger>
             <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
-              <ol>
+              <ul>
                 {scoreState.status === "ready" && (
                   <>
-                    <span className="mb-2 flex items-center justify-between space-x-4">
-                      <li>Sheet Music PDF</li>
-                      <button
-                        type="button"
-                        aria-label="Download Sheet Music PDF"
-                        disabled={isPdfCreating}
-                        onClick={handleDownloadPdf}
-                        className="disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Download className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800" />
-                      </button>
-                    </span>
-                    <span className="mb-2 flex items-center justify-between space-x-4">
-                      <li>MusicXML</li>
-                      <button
-                        type="button"
-                        aria-label="Download MusicXML"
-                        onClick={() =>
-                          downloadBlob(
-                            new Blob([scoreState.musicXml], {
-                              type: "application/vnd.recordare.musicxml+xml",
-                            }),
-                            `${songName}.musicxml`,
-                          )
-                        }
-                      >
-                        <Download className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800" />
-                      </button>
-                    </span>
-                  </>
-                )}
-                <span className="mb-2 flex items-center justify-between space-x-4">
-                  <li>Final Score Midi</li>
-                  <Download
-                    className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                    onClick={() =>
-                      downloadBlob(
-                        new Blob([finalMidiFile.current!], {
-                          type: "audio/midi",
-                        }),
-                        `${songName}.mid`,
-                      )
-                    }
-                  />
-                </span>
-                {audioForm.audio_link && (
-                  <span className="mb-2 flex items-center justify-between space-x-4">
-                    <li>Original Audio</li>
-                    <Download
-                      className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                      onClick={() =>
-                        downloadBlob(audioForm.audio_file!, `${songName}.mp3`)
+                    <DownloadItem
+                      label="Sheet Music PDF"
+                      disabled={isPdfCreating}
+                      onDownload={handleDownloadPdf}
+                    />
+                    <DownloadItem
+                      label="MusicXML"
+                      onDownload={() =>
+                        downloadBlob(
+                          new Blob([scoreState.musicXml], {
+                            type: "application/vnd.recordare.musicxml+xml",
+                          }),
+                          `${songName}.musicxml`,
+                        )
                       }
                     />
-                  </span>
+                  </>
                 )}
-                <span className="mb-2 flex items-center justify-between space-x-4">
-                  <li>Midi and Audio for Each Instrument</li>
-                  <Download
-                    className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                    onClick={() => zipAllParts(stems, songName)}
+                <DownloadItem
+                  label="Final Score Midi"
+                  onDownload={() =>
+                    downloadBlob(
+                      new Blob([finalMidiFile.current!], {
+                        type: "audio/midi",
+                      }),
+                      `${songName}.mid`,
+                    )
+                  }
+                />
+                {audioForm.audio_link && (
+                  <DownloadItem
+                    label="Original Audio"
+                    onDownload={() =>
+                      downloadBlob(audioForm.audio_file!, `${songName}.mp3`)
+                    }
                   />
-                </span>
-                <br />
-                <li className="text-card-foreground italic">
-                  {songKey.current}, {audioForm.tempo} BPM
-                </li>
-              </ol>
+                )}
+                <DownloadItem
+                  label="Midi and Audio for Each Instrument"
+                  onDownload={() => zipAllParts(stems, songName)}
+                />
+              </ul>
+              <br />
+              <p className="font-sans text-card-foreground italic">
+                {songKey.current}, {audioForm.tempo} BPM
+              </p>
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="midi-files" className="rounded-3xl shadow-md">
@@ -190,23 +166,21 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
               Midi Files
             </AccordionTrigger>
             <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
-              <ol>
-                {stems.map(({ name, midi }) => {
-                  if (midi.status !== "ready") return;
-                  return (
-                    <span
-                      key={name}
-                      className="mb-2 flex items-center justify-between space-x-4"
-                    >
-                      <li>{stemInfo(name).title}</li>
-                      <Download
-                        className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                        onClick={() => downloadBlob(midi.blob, `${name}.mid`)}
+              <ul>
+                {stems.map(
+                  ({ name, midi }) =>
+                    midi.status === "ready" && (
+                      <DownloadItem
+                        key={name}
+                        label={stemInfo(name).title}
+                        kind="Midi"
+                        onDownload={() =>
+                          downloadBlob(midi.blob, `${name}.mid`)
+                        }
                       />
-                    </span>
-                  );
-                })}
-              </ol>
+                    ),
+                )}
+              </ul>
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="audio-files" className="rounded-3xl shadow-md">
@@ -214,33 +188,27 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
               Audio Files
             </AccordionTrigger>
             <AccordionContent className="rounded-b-3xl border-2 border-t-0 border-border bg-stone-200 px-6 dark:bg-popover">
-              <ol>
-                {stems.map(({ name, audioBlob }) => {
-                  return (
-                    <span
-                      key={name}
-                      className="mb-2 flex items-center justify-between space-x-4"
-                    >
-                      <li>{stemInfo(name).title}</li>
-                      <Download
-                        className="cursor-pointer stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800"
-                        onClick={() => downloadBlob(audioBlob, `${name}.mp3`)}
-                      />
-                    </span>
-                  );
-                })}
-              </ol>
+              <ul>
+                {stems.map(({ name, audioBlob }) => (
+                  <DownloadItem
+                    key={name}
+                    label={stemInfo(name).title}
+                    kind="Audio"
+                    onDownload={() => downloadBlob(audioBlob, `${name}.mp3`)}
+                  />
+                ))}
+              </ul>
             </AccordionContent>
           </AccordionItem>
-          <AccordionItem
-            value="back"
+          <button
+            type="button"
             // 페이지를 새로 불러와 메모리에 있는 스템과 MIDI를 비운다
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             onClick={() => (window.location.href = "/audio")}
-            className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 text-base shadow-md transition-colors xl:max-w-[300px]"
+            className="button-primary flex h-min w-full cursor-pointer items-center justify-center gap-2 rounded-3xl px-6 py-2 font-sans text-base shadow-md transition-colors xl:max-w-[300px]"
           >
             Convert Again <Undo className="size-4" />
-          </AccordionItem>
+          </button>
         </div>
       </Accordion>
     </div>
@@ -250,3 +218,33 @@ const ExportView = forwardRef<HTMLDivElement>((_props, ref) => {
 ExportView.displayName = "ExportView";
 
 export default ExportView;
+
+interface DownloadItemProps {
+  label: string;
+  /** 같은 스템 이름이 두 목록에 있어 버튼 이름에 덧붙인다. */
+  kind?: "Midi" | "Audio";
+  disabled?: boolean;
+  onDownload: () => void;
+}
+
+function DownloadItem({
+  label,
+  kind,
+  disabled,
+  onDownload,
+}: DownloadItemProps) {
+  return (
+    <li className="mb-2 flex items-center justify-between space-x-4">
+      <span>{label}</span>
+      <button
+        type="button"
+        aria-label={`Download ${label}${kind ? ` ${kind}` : ""}`}
+        disabled={disabled}
+        onClick={onDownload}
+        className="disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <Download className="stroke-pink-500 transition-colors hover:stroke-pink-700 dark:stroke-pink-600 dark:hover:stroke-pink-800" />
+      </button>
+    </li>
+  );
+}

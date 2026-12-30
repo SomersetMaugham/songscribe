@@ -1,16 +1,24 @@
-import React, { useRef, useState, useEffect, PointerEventHandler } from "react";
+import React, {
+  KeyboardEvent,
+  PointerEventHandler,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Knob, Pointer } from "rc-knob";
 import { CustomArc } from "./CustomArc";
 
 interface Props {
+  label: string;
   value: number;
   setValue: (value: number) => void;
 }
 
 const min = -100;
 const max = 100;
+const step = 10;
 
-const PanKnob = ({ value, setValue }: Props) => {
+const PanKnob = ({ label, value, setValue }: Props) => {
   const size = 40;
   const arcWidth = size * 0.15;
   const arcRadius = size / 2 - arcWidth / 2;
@@ -41,6 +49,20 @@ const PanKnob = ({ value, setValue }: Props) => {
     setStartValue(value);
     setIsDragging(true);
     e.preventDefault();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    const next = {
+      ArrowLeft: value - step,
+      ArrowDown: value - step,
+      ArrowRight: value + step,
+      ArrowUp: value + step,
+      Home: min,
+      End: max,
+    }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setValue(Math.min(max, Math.max(min, next)));
   };
 
   // Follow the pointer while dragging
@@ -101,73 +123,92 @@ const PanKnob = ({ value, setValue }: Props) => {
 
   return (
     <div ref={knobRef} className="mt-3 flex touch-none flex-col items-center">
-      <span onPointerDown={handlePointerDown}>
-        <Knob
-          size={size}
-          angleOffset={-140}
-          angleRange={280}
-          min={min}
-          max={max}
-          snap={true}
-          steps={10}
-          value={value}
-          onChange={(val) => {
-            if (Math.abs(value - val) > 50) return;
-            setTimeout(() => setValue(Math.round(val / 10) * 10), 10);
-          }}
+      <span
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={describePan(value)}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handlePointerDown}
+        className="block rounded-full"
+      >
+        {/* rc-knob은 역할 없이 초점만 받고 값도 따로 가진다. 키보드는 바깥에서 처리한다 */}
+        <span
+          aria-hidden
+          ref={(element) =>
+            element?.querySelector("[tabindex]")?.removeAttribute("tabindex")
+          }
         >
-          {/* Background Arc */}
-          <CustomArc
-            value={min}
-            min={min}
-            max={max}
+          <Knob
             size={size}
-            radius={arcRadius}
-            arcWidth={arcWidth}
             angleOffset={-140}
             angleRange={280}
-            color="#ffffff"
-            className="stroke-secondary"
-          />
-          <CustomArc
-            value={max}
             min={min}
             max={max}
-            size={size}
-            radius={arcRadius}
-            arcWidth={arcWidth}
-            angleOffset={-140}
-            angleRange={280}
-            color="#ffffff"
-            className="stroke-secondary"
-          />
-          {/* Value Arc */}
-          <CustomArc
+            snap={true}
+            steps={10}
             value={value}
-            min={min}
-            max={max}
-            size={size}
-            radius={arcRadius}
-            arcWidth={arcWidth}
-            angleOffset={-140}
-            angleRange={280}
-            color="#FF0000"
-            className="stroke-pink-500 dark:stroke-pink-400"
-          />
-          {/* Circular Pointer */}
-          <Pointer
-            width={pointerSize}
-            height={pointerSize}
-            radius={pointerRadius}
-            type="circle"
-            color="#FC5A96"
-            className="fill-transparent"
-          />
-        </Knob>
+            onChange={(val) => {
+              if (Math.abs(value - val) > 50) return;
+              setTimeout(() => setValue(Math.round(val / 10) * 10), 10);
+            }}
+          >
+            {/* Background Arc */}
+            <CustomArc
+              value={min}
+              min={min}
+              max={max}
+              size={size}
+              radius={arcRadius}
+              arcWidth={arcWidth}
+              angleOffset={-140}
+              angleRange={280}
+              color="#ffffff"
+              className="stroke-secondary"
+            />
+            <CustomArc
+              value={max}
+              min={min}
+              max={max}
+              size={size}
+              radius={arcRadius}
+              arcWidth={arcWidth}
+              angleOffset={-140}
+              angleRange={280}
+              color="#ffffff"
+              className="stroke-secondary"
+            />
+            {/* Value Arc */}
+            <CustomArc
+              value={value}
+              min={min}
+              max={max}
+              size={size}
+              radius={arcRadius}
+              arcWidth={arcWidth}
+              angleOffset={-140}
+              angleRange={280}
+              color="#FF0000"
+              className="stroke-pink-500 dark:stroke-pink-400"
+            />
+            {/* Circular Pointer */}
+            <Pointer
+              width={pointerSize}
+              height={pointerSize}
+              radius={pointerRadius}
+              type="circle"
+              color="#FC5A96"
+              className="fill-transparent"
+            />
+          </Knob>
+        </span>
       </span>
       {/* Display Current Value */}
       <div className="relative">
-        <span className="absolute -top-3 -left-1 text-xs font-bold text-stone-400 select-none dark:text-stone-500">
+        <span className="absolute -top-3 -left-1 text-xs font-bold text-card-foreground select-none">
           L
         </span>
         <p
@@ -177,7 +218,7 @@ const PanKnob = ({ value, setValue }: Props) => {
         >
           {value.toFixed(0)}
         </p>
-        <span className="absolute -top-3 -right-1.5 text-xs font-bold text-stone-400 select-none dark:text-stone-500">
+        <span className="absolute -top-3 -right-1.5 text-xs font-bold text-card-foreground select-none">
           R
         </span>
       </div>
@@ -186,3 +227,8 @@ const PanKnob = ({ value, setValue }: Props) => {
 };
 
 export default PanKnob;
+
+function describePan(value: number): string {
+  if (value === 0) return "Center";
+  return `${Math.abs(value)}% ${value < 0 ? "left" : "right"}`;
+}

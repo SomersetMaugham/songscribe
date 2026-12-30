@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, Page, test } from "@playwright/test";
 
 const BACKEND = "http://127.0.0.1:4010";
@@ -149,11 +150,7 @@ test("엔진 파일 요청을 막으면 안내 문구가 나오고 MIDI는 받�
   });
   await page.getByText("Midi Files").click();
   const download = page.waitForEvent("download");
-  await page
-    .locator("span", { hasText: "No Vocals" })
-    .locator("svg")
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Download No Vocals Midi" }).click();
   expect((await download).suggestedFilename()).toBe("no_vocals.mid");
 });
 
@@ -247,7 +244,7 @@ test("편집: 조절값을 바꿔 다시 변환하고 초기화한다", async ({
   await expect.poll(async () => (await conversions(page)).length).toBe(1);
 
   await page.getByText("Midi Adjustments").click();
-  const sliders = page.getByRole("slider");
+  const sliders = page.locator("form").getByRole("slider");
   await expect(sliders).toHaveCount(5);
   const values = () =>
     sliders.evaluateAll((all) =>
@@ -374,7 +371,7 @@ test("편집: 스템을 빠르게 넘겨도 마지막 스템의 음원이 남는
   });
   await page.evaluate(() => {
     const next = () =>
-      [...document.querySelectorAll<HTMLElement>("[data-orientation]")].find(
+      [...document.querySelectorAll("button")].find(
         (element) => element.textContent?.trim() === "Next",
       );
     return new Promise<void>((resolve) => {
@@ -620,3 +617,149 @@ test("편집: 스템마다 변환 상태를 보여 주고, 누르면 그 스템�
   for (let i = 0; i < 2; i++) await answer(true);
   await expect(page.getByText("4 of 4 ready")).toBeVisible();
 });
+
+test("키보드만으로 파일을 고르고 악보까지 간다", async ({ page }) => {
+  await resetBackend(page);
+  await page.goto("/audio");
+  const press = (key: string) => page.keyboard.press(key);
+  const focused = page.locator(":focus");
+  /** 원하는 요소에 닿을 때까지 Tab을 누른다. */
+  const tabTo = async (name: string | RegExp) => {
+    const target = page.getByRole("button", { name }).and(focused);
+    await expect(async () => {
+      await press("Tab");
+      await expect(target).toBeVisible({ timeout: 50 });
+    }).toPass({ intervals: [0], timeout: 10_000 });
+  };
+
+  await tabTo("browse");
+  const chooser = page.waitForEvent("filechooser");
+  await press("Enter");
+  await (await chooser).setFiles(SONG);
+
+  // 화면이 바뀌면 새 화면의 제목에서 이어 간다
+  await expect(focused).toHaveText("Choose Isolation Mode");
+  await tabTo("Duet");
+  await press("Space");
+  await expect(focused).toHaveAttribute("aria-pressed", "true");
+  await tabTo("Next");
+  await press("Enter");
+
+  await expect(focused).toHaveText("Customize Optional Parameters");
+  await press("Tab");
+  await press("Tab");
+  await press("Tab");
+  await expect(page.getByLabel("Tempo")).toBeFocused();
+  await page.keyboard.type("120");
+  // 진행 표시에 초점이 간 것을 볼 때까지 분리를 끝내지 않는다
+  let finishSeparating = () => {};
+  const separated = new Promise<void>((resolve) => {
+    finishSeparating = resolve;
+  });
+  await page.route("**/split-audio", async (route) => {
+    await separated;
+    await route.continue();
+  });
+  await press("Enter");
+
+  await expect(focused).toHaveRole("status");
+  await expect(focused).toContainText("Loading");
+  finishSeparating();
+  await expect(focused).toHaveText("Vocals", { timeout: 20_000 });
+  await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 20_000 });
+  await tabTo("Play");
+  await press("Tab");
+  const position = page.getByRole("slider", { name: "Playback position" });
+  await expect(position).toBeFocused();
+  await press("ArrowRight");
+  await expect(position).toHaveAttribute("aria-valuetext", /^1 of /);
+  await press("Home");
+  await expect(position).toHaveAttribute("aria-valuetext", /^0 of /);
+
+  await tabTo("Audio Controls");
+  await press("Enter");
+  const pan = page.getByRole("slider", { name: "Midi panning" });
+  await expect(async () => {
+    await press("Tab");
+    await expect(pan).toBeFocused({ timeout: 50 });
+  }).toPass({ intervals: [0], timeout: 10_000 });
+  await press("ArrowLeft");
+  await expect(pan).toHaveAttribute("aria-valuetext", "10% left");
+  await press("End");
+  await press("ArrowRight");
+  await expect(pan).toHaveAttribute("aria-valuenow", "100");
+
+  await tabTo("Next");
+  await press("Enter");
+  await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible();
+  // 첫 스템으로 돌아가면 Back이 사라지고 Next로 초점이 간다
+  await press("Shift+Tab");
+  await press("Enter");
+  await expect(page.getByRole("button", { name: "Next" })).toBeFocused();
+  await press("Enter");
+  await expect(page.getByRole("button", { name: "Export" })).toBeFocused();
+  await press("Enter");
+
+  await expect(focused).toHaveText("Your sheet music", { timeout: 20_000 });
+  await expect(page.locator("svg g.note").first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await tabTo("Export");
+  await press("Enter");
+  await tabTo("Download Final Score Midi");
+  const download = page.waitForEvent("download");
+  await press("Enter");
+  expect((await download).suggestedFilename()).toBe("demo.mid");
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`모든 화면이 접근성 검사를 통과한다 (${theme})`, async ({ page }) => {
+    test.slow();
+    await page.addInitScript((value) => {
+      localStorage.setItem("theme", value);
+    }, theme);
+    /** 페이드가 끝난 뒤에 검사한다. 도중에는 글자가 흐리다. */
+    const check = async (screen: string) => {
+      await page.waitForTimeout(1500);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      const found = violations.map(
+        ({ id, nodes }) => `${id}: ${nodes.map((n) => n.target).join(", ")}`,
+      );
+      expect(found, screen).toEqual([]);
+    };
+    await resetBackend(page);
+    await page.goto("/");
+    await check("home");
+
+    await page.goto("/audio");
+    await check("upload");
+    await page.locator('input[type="file"]').setInputFiles(SONG);
+    await expect(page.getByText("Choose Isolation Mode")).toBeVisible();
+    await check("mode");
+    await page.getByText("Duet", { exact: true }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByLabel("End Time").fill("999");
+    await page.getByLabel("Tempo").fill("120");
+    await page.getByRole("button", { name: "Transcribe" }).click();
+    await expect(page.getByText(/The song is only/)).toBeVisible();
+    await check("options");
+    await page.getByLabel("End Time").fill("");
+    await page.getByRole("button", { name: "Transcribe" }).click();
+    await expect(page.getByText("2 of 2 ready")).toBeVisible({
+      timeout: 20_000,
+    });
+    for (const panel of ["Midi Adjustments", "Audio Controls"]) {
+      await page.getByText(panel).click();
+      await check(panel);
+    }
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Export" }).click();
+    await expect(page.locator("svg g.note").first()).toBeVisible({
+      timeout: 30_000,
+    });
+    for (const panel of ["Export", "Midi Files", "Audio Files"]) {
+      await page.getByText(panel, { exact: true }).click();
+      await check(panel);
+    }
+  });
+}

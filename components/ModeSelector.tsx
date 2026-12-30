@@ -37,9 +37,9 @@ const modeData: Record<
 };
 const selectedClassName = "outline-green-400 dark:outline-green-600 ";
 const figureClassName =
-  "relative w-full rounded-2xl bg-accent p-6 pt-3 transition-all outline-solid outline-4 cursor-pointer box-border shadow-lg dark:shadow-stone-950 ";
+  "relative block w-full text-left rounded-2xl bg-accent p-6 pt-3 transition-all outline-solid outline-4 cursor-pointer box-border shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 ring-offset-background dark:shadow-stone-950 ";
 const figcaptionClassName =
-  "pb-1 font-bold uppercase text-stone-600 dark:text-stone-500";
+  "font-heading block pb-1 font-bold uppercase text-stone-600 dark:text-stone-400";
 const iconContainerClassName =
   "flex w-full items-center justify-center space-x-4";
 
@@ -81,7 +81,9 @@ const ModeSelector = forwardRef<HTMLDivElement, Props>(
         style={{ transitionDelay: `${index * 200}ms` }}
         className="w-full py-4 lg:w-3/4"
       >
-        <figure
+        <button
+          type="button"
+          aria-pressed={isSelected}
           onClick={() => {
             if (selectedMode === mode) {
               setSelectedMode(null);
@@ -92,14 +94,14 @@ const ModeSelector = forwardRef<HTMLDivElement, Props>(
           }}
           className={`${figureClass}${opacity}`}
         >
-          <figcaption className={figcaptionClassName}>{title}</figcaption>
-          <div className={iconContainerClassName}>
+          <span className={figcaptionClassName}>{title}</span>
+          <span aria-hidden className={iconContainerClassName}>
             {iconNames.map((iconName) => {
               const IconComponent = iconMap[iconName];
               return <IconComponent className={iconClassName} key={iconName} />;
             })}
-          </div>
-        </figure>
+          </span>
+        </button>
       </div>
     );
   },

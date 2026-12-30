@@ -55,23 +55,23 @@ export default function RootLayout({
               <footer className="mx-auto flex w-full items-center justify-center gap-8 py-16 text-center text-xs max-sm:px-9">
                 <div className="flex items-center gap-8 max-sm:w-full max-sm:flex-row max-sm:items-start max-sm:justify-between">
                   <div className="flex items-center gap-8 max-sm:flex-col max-sm:items-start max-sm:gap-4">
-                    <h1 className="text-nowrap text-muted-foreground">
+                    <p className="text-nowrap text-muted-foreground">
                       &copy; {new Date().getFullYear()}{" "}
                       <Link href="/" className="font-heading">
                         Songscribe
                       </Link>
-                    </h1>
-                    <h1 className="text-nowrap text-muted-foreground">
+                    </p>
+                    <p className="text-nowrap text-muted-foreground">
                       Created by Gabriel Serna
-                    </h1>
-                    <h1 className="text-nowrap text-muted-foreground">
+                    </p>
+                    <p className="text-nowrap text-muted-foreground">
                       <Link
                         className="font-heading"
                         href="https://github.com/gabe-serna/songscribe"
                       >
                         GitHub
                       </Link>
-                    </h1>
+                    </p>
                   </div>
                   <ThemeSwitcher />
                 </div>
