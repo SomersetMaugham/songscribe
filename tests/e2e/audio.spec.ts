@@ -41,7 +41,7 @@ test.afterEach(() => {
 
 async function resetBackend(
   page: Page,
-  failures: Record<string, number[]> = {},
+  failures: Record<string, (number | { status: number; error: string })[]> = {},
 ) {
   await page.request.post(`${BACKEND}/__reset`, { data: failures });
 }
@@ -177,6 +177,31 @@ test("분리에 실패하면 알리고 처음 단계로 돌아간다", async ({ 
   await expect(
     page.getByText("Upload the song you want to transcribe"),
   ).toBeVisible();
+});
+
+test("YouTube에서 받지 못하면 길이가 아니라 파일 업로드를 안내한다", async ({
+  page,
+}) => {
+  await resetBackend(page, {
+    "/yt-to-mp3": [
+      { status: 400, error: "ERROR: Requested format is not available." },
+    ],
+  });
+  await page.goto("/audio");
+  await page.getByLabel("Upload a song link").fill("https://youtu.be/x");
+  await page.keyboard.press("Enter");
+  await page.getByText("Duet", { exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Transcribe" }).click();
+
+  await expect(
+    page.getByText(/^Unable to download from YouTube/).first(),
+  ).toBeVisible();
+  await expect(page.getByText(/6 minutes/)).toHaveCount(0);
+  await expect(
+    page.getByText("Upload the song you want to transcribe"),
+  ).toBeVisible();
+  expect(await requests(page, "/split-audio")).toHaveLength(0);
 });
 
 test("변환에 실패한 스템을 다시 시도할 수 있다", async ({ page }) => {
