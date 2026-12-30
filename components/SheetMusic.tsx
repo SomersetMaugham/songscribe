@@ -215,7 +215,7 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
 
   if (failed) {
     return (
-      <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg dark:shadow-stone-950 xl:h-[565.6px]">
+      <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg xl:h-[565.6px] dark:shadow-stone-950">
         <p className="text-lg text-card-foreground">
           Sheet music viewer unavailable. You can still download your files.
         </p>
@@ -225,17 +225,17 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
 
   if (!score) {
     return (
-      <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg dark:shadow-stone-950 xl:h-[565.6px]">
+      <div className="flex h-[400px] w-full max-w-[800px] items-center justify-center overflow-hidden rounded-2xl bg-accent p-8 text-center shadow-lg xl:h-[565.6px] dark:shadow-stone-950">
         <p className="text-lg text-card-foreground">Rendering sheet music...</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-[400px] w-full max-w-[800px] flex-col overflow-hidden rounded-2xl bg-accent shadow-lg dark:shadow-stone-950 xl:h-[565.6px]">
+    <div className="flex h-[400px] w-full max-w-[800px] flex-col overflow-hidden rounded-2xl bg-accent shadow-lg xl:h-[565.6px] dark:shadow-stone-950">
       <div
         ref={paperRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden bg-white text-black"
+        className="flex-1 overflow-x-hidden overflow-y-auto bg-white text-black"
       >
         <div ref={svgHostRef} className="w-full" />
       </div>
@@ -277,7 +277,7 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
           >
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-12 text-center text-sm tabular-nums text-foreground">
+          <span className="min-w-12 text-center text-sm text-foreground tabular-nums">
             {page + 1} / {score.pages.length}
           </span>
           <Button

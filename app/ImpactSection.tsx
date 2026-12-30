@@ -26,7 +26,7 @@ export default function ImpactSection() {
       id="impact"
       className="relative flex h-[420vh] w-screen border-0 bg-[hsl(12,6%,15%)] dark:bg-[hsl(50,10%,92%)]"
     >
-      <div className="absolute inset-0 h-1/2 bg-gradient-to-b from-background to-transparent dark:via-background dark:via-15% max-lg:-translate-y-1" />
+      <div className="absolute inset-0 h-1/2 bg-linear-to-b from-background to-transparent max-lg:-translate-y-1 dark:via-background dark:via-15%" />
       <div
         ref={contentRef}
         className="impact-shadow sticky top-[30vh] my-[30vh] flex h-[40vh] w-screen items-center justify-center bg-secondary-foreground shadow-pink-800/50 dark:shadow-pink-600/50"
@@ -62,7 +62,7 @@ export default function ImpactSection() {
           </motion.h1>
           <motion.h1
             ref={minutesRef}
-            className="font-bold uppercase text-background max-sm:mt-1"
+            className="font-bold text-background uppercase max-sm:mt-1"
             style={{
               opacity: useTransform(() => {
                 const scrollPercentage = containerScrollY.get();

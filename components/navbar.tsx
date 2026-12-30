@@ -27,7 +27,7 @@ export function Navbar() {
 
   return (
     <nav
-      className={`fixed top-0 z-50 w-full border-b border-b-foreground/10 bg-background/80 px-9 backdrop-blur-sm transition-all duration-300 sm:px-[6.25rem] xl:px-[7.25rem] ${
+      className={`fixed top-0 z-50 w-full border-b border-b-foreground/10 bg-background/80 px-9 backdrop-blur-xs transition-all duration-300 sm:px-25 xl:px-29 ${
         scrollDirection === "down" ? "-translate-y-full" : "translate-y-0"
       }`}
     >

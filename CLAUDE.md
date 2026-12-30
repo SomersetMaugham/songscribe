@@ -63,4 +63,5 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 - `utils/triggerNote.ts`는 드럼 음 이름(`D2` = 스네어 등)을 샘플에 직접 연결하고, 모르는 음은 킥으로 친다.
 - `MidiSlider`의 `name`은 `MidiEditor`가 읽는 FormData 키(`note_segmentation` 등)로 이어진다. 주파수 슬라이더의 값은 Hz가 아니라 `utils/sliderFrequencyScaling.ts` 배열의 인덱스다.
 - MIDI 파싱에는 `@tonejs/midi`가 아니라 `tonejs-midi-fix`를 쓴다.
+- Tailwind 4라서 설정 파일이 없다. 테마와 직접 만든 클래스는 `app/globals.css`에 있다. `space-y-*`를 쓰는 부모의 자식에 `mt-*`를 주면 두 간격이 더해진다.
 - `cn`은 `@/lib/utils`에서 가져온다(shadcn/ui 설정 기준). `utils/cn.ts`는 쓰이지 않는 중복이다.

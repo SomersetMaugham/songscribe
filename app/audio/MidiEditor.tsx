@@ -150,7 +150,7 @@ const MidiEditor = forwardRef(
         <Accordion
           type="single"
           orientation="horizontal"
-          className="flex w-full flex-col justify-between max-xl:ml-0 max-xl:mt-8 xl:h-[565.6px] xl:max-w-[300px]"
+          className="flex w-full flex-col justify-between max-xl:mt-8 max-xl:ml-0 xl:h-[565.6px] xl:max-w-[300px]"
           collapsible
         >
           <div

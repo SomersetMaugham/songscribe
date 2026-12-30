@@ -51,14 +51,14 @@ export default function AudioPart3({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="mt-8 flex w-full flex-col items-center justify-center space-y-8"
+        className="flex w-full flex-col items-center justify-center space-y-8"
       >
-        <div className="w-full min-w-[300px] max-w-[500px] rounded-2xl bg-accent p-6 shadow-lg dark:shadow-stone-950 lg:w-3/4 lg:p-8">
+        <div className="w-full max-w-[500px] min-w-[300px] rounded-2xl bg-accent p-6 shadow-lg lg:w-3/4 lg:p-8 dark:shadow-stone-950">
           <FormField
             control={form.control}
             name="start_time"
             render={({ field }) => (
-              <FormItem className="*:max-lg:text-base">
+              <FormItem className="max-lg:*:text-base/6">
                 <FormLabel>Start Time</FormLabel>
                 <FormControl>
                   <Input
@@ -84,7 +84,7 @@ export default function AudioPart3({
             control={form.control}
             name="end_time"
             render={({ field }) => (
-              <FormItem className="mt-4 *:max-lg:text-base">
+              <FormItem className="mt-4 max-lg:*:text-base/6">
                 <FormLabel>End Time</FormLabel>
                 <FormControl>
                   <Input
@@ -110,7 +110,7 @@ export default function AudioPart3({
             control={form.control}
             name="tempo"
             render={({ field }) => (
-              <FormItem className="mt-4 *:max-lg:text-base">
+              <FormItem className="mt-4 max-lg:*:text-base/6">
                 <FormLabel>Tempo</FormLabel>
                 <FormControl>
                   <Input
@@ -137,7 +137,7 @@ export default function AudioPart3({
         </div>
         <Button
           type="submit"
-          className="button-action mt-4 w-full rounded-full text-base shadow-md max-lg:text-lg sm:max-lg:py-6 lg:w-3/4"
+          className="button-action w-full rounded-full text-base shadow-md max-lg:text-lg sm:max-lg:py-6 lg:w-3/4"
         >
           Transcribe
         </Button>

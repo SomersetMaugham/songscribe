@@ -60,7 +60,7 @@ export default function MidiSlider({
           step={outputNote ? 1 : step}
           onValueChange={([next]) => setValue(next)}
         />
-        <p className="w-14 select-none text-right text-card-foreground">
+        <p className="w-14 text-right text-card-foreground select-none">
           {displayValue}
         </p>
       </div>

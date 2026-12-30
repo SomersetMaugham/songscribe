@@ -36,7 +36,7 @@ export default function BenefitSection() {
   return (
     <section
       id="benefits"
-      className="flex min-h-screen w-full max-w-[1000px] flex-shrink flex-row items-start justify-between bg-background lg:top-[-250vh] lg:flex-row xl:max-w-[1200px]"
+      className="flex min-h-screen w-full max-w-[1000px] shrink flex-row items-start justify-between bg-background lg:top-[-250vh] lg:flex-row xl:max-w-[1200px]"
     >
       <div id="benefit-cards" className="mt-8">
         <BenefitCard
@@ -124,10 +124,10 @@ export default function BenefitSection() {
         )}
       </div>
       {!isMobile && (
-        <div id="benefit-video" className="sticky top-[20vh] mb-[30vh] mt-8">
+        <div id="benefit-video" className="sticky top-[20vh] mt-8 mb-[30vh]">
           <div
             ref={videoRef}
-            className="relative flex aspect-square h-[350px] max-h-[800px] min-h-[100px] w-full items-center justify-center rounded-3xl bg-[hsl(50,10%,92%)] text-black shadow-xl dark:bg-accent dark:shadow-stone-950 xl:h-[450px]"
+            className="relative flex aspect-square h-[350px] max-h-[800px] min-h-[100px] w-full items-center justify-center rounded-3xl bg-[hsl(50,10%,92%)] text-black shadow-xl xl:h-[450px] dark:bg-accent dark:shadow-stone-950"
           >
             {isMounted && (
               <Image

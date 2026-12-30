@@ -167,17 +167,17 @@ const PanKnob = ({ value, setValue }: Props) => {
       </span>
       {/* Display Current Value */}
       <div className="relative">
-        <span className="absolute -left-1 -top-3 select-none text-xs font-bold text-stone-400 dark:text-stone-500">
+        <span className="absolute -top-3 -left-1 text-xs font-bold text-stone-400 select-none dark:text-stone-500">
           L
         </span>
         <p
-          className={`mt-1 w-12 select-none text-center text-card-foreground ${
-            value < 0 ? "-translate-x-[0.1875rem]" : ""
+          className={`mt-1 w-12 text-center text-card-foreground select-none ${
+            value < 0 ? "-translate-x-0.75" : ""
           }`}
         >
           {value.toFixed(0)}
         </p>
-        <span className="absolute -right-1.5 -top-3 select-none text-xs font-bold text-stone-400 dark:text-stone-500">
+        <span className="absolute -top-3 -right-1.5 text-xs font-bold text-stone-400 select-none dark:text-stone-500">
           R
         </span>
       </div>

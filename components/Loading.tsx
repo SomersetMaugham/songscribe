@@ -60,7 +60,7 @@ export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
       >
         <h2
           ref={infoRef}
-          className="font-body leading-wide h-20 max-w-[50ch] text-center text-base italic text-card-foreground"
+          className="font-body leading-wide h-20 max-w-[50ch] text-center text-base text-card-foreground italic"
         >
           {infoList[index]}
         </h2>

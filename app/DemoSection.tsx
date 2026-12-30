@@ -50,7 +50,7 @@ export default function DemoSection() {
       id="demo"
       className="flex min-h-screen w-full flex-col items-center justify-start pt-12 max-lg:px-8 lg:pt-16 xl:pt-20"
     >
-      <h1 className="text-2xl font-semibold leading-tight sm:text-3xl xl:text-4xl">
+      <h1 className="text-2xl font-semibold max-sm:leading-tight sm:text-3xl xl:text-4xl">
         See it in Action!
       </h1>
       <div className="mt-4 flex w-full flex-col items-start justify-center max-xl:max-w-[800px] lg:mt-8 xl:flex-row xl:space-x-12">
@@ -69,7 +69,7 @@ export default function DemoSection() {
           type="single"
           orientation="horizontal"
           defaultValue="audio-controls"
-          className="mt-4 flex w-full flex-col justify-between max-xl:ml-0 max-xl:mt-8 max-xl:pb-20 xl:max-w-[300px]"
+          className="mt-4 flex w-full flex-col justify-between max-xl:mt-8 max-xl:ml-0 max-xl:pb-20 xl:max-w-[300px]"
         >
           <div className="flex flex-col space-y-4 xl:justify-between">
             <AccordionItem
