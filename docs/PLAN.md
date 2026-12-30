@@ -92,7 +92,8 @@
 
 1. [x] 쓰지 않는 의존성 제거: `midi-file`, `geist`, `@types/formidable`, `@types/wavesurfer.js`(wavesurfer 7은 타입 내장)
 2. [x] 마이너·패치 업데이트 일괄 적용. `npm audit`는 11건에서 3건으로 줄었다. 남은 것은 Next(심각), Next에 든 postcss(높음), zod(높음)로 3번과 6번에서 풀린다
-3. [ ] Next 16 + React 19: 공식 codemod 사용. 이 앱은 `cookies`, `params`, 미들웨어를 쓰지 않아 15를 거치지 않고 바로 올린다. 이때 `eslint-suppressions.json`에 남긴 지적을 고치고 `next.config.js`의 `ignoreDuringBuilds`를 지운다
+3. [x] Next 16 + React 19. 화면 32장 비교, 개발 서버와 실제 백엔드(Small Band 15초)로 확인. `next dev`가 `AGENTS.md`에 에이전트 지시문을 써넣는 기능은 `next.config.js`에서 껐다
+   - [ ] `eslint-suppressions.json`에 남긴 React Hook 지적 수정
 4. [ ] TypeScript 6. 7은 컴파일러 API를 쓰는 도구(`typescript-eslint` 등)의 지원을 확인한 뒤 결정
 5. [ ] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`는 제거하고 화면별 스크린샷 비교
 6. [ ] zod 4 + `@hookform/resolvers` 7

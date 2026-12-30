@@ -18,7 +18,7 @@ export default defineConfig([
     },
   },
   {
-    // Next 14는 next.config.js를 CommonJS로 읽는다
+    // next.config.js는 CommonJS다
     files: ["**/*.js"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },

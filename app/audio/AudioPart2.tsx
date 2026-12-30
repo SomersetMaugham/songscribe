@@ -12,7 +12,7 @@ export default function AudioPart2() {
   const [hoveredMode, setHoveredMode] = useState<SeparationMode | null>(null);
   const [selectedMode, setSelectedMode] = useState<SeparationMode | null>(null);
 
-  const modeRefs = useRef<Array<React.RefObject<HTMLDivElement>>>(
+  const modeRefs = useRef<Array<React.RefObject<HTMLDivElement | null>>>(
     modes.map(() => React.createRef<HTMLDivElement>()),
   ).current;
 
