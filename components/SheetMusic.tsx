@@ -19,6 +19,7 @@ interface SheetMusicProps {
 
 const HIGHLIGHT_COLOR = "#ca8a04";
 
+/** 악보 하나를 보여 준다. 다른 악보를 보여 주려면 새로 마운트한다. */
 export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
   const [score, setScore] = useState<{
     pages: string[];
@@ -77,12 +78,6 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setScore(null);
-    setFailed(false);
-    setPage(0);
-    setIsPlaying(false);
-    resetPlaybackCursor();
-
     renderScore(musicXml, controller.signal)
       .then((rendered) => {
         if (controller.signal.aborted) return;
@@ -99,7 +94,7 @@ export default function SheetMusic({ musicXml, midi }: SheetMusicProps) {
       });
 
     return () => controller.abort();
-  }, [musicXml, resetPlaybackCursor]);
+  }, [musicXml]);
 
   useEffect(() => {
     const player = createScorePlayer(midi, {

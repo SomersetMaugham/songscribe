@@ -1,6 +1,5 @@
 "use client";
 import { Input } from "@/components/ui/input";
-import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import FileUpload from "@/components/FileUpload";
 import { useToast } from "@/hooks/use-toast";
@@ -8,17 +7,7 @@ import { useTranscription } from "@/app/audio/AudioProvider";
 
 export default function AudioPart1() {
   const { setAudioForm } = useTranscription();
-  const [file, setFile] = useState<File | null>(null);
-  const [link, setLink] = useState<string | null>(null);
   const { toast } = useToast();
-
-  useEffect(() => {
-    if (file) {
-      setAudioForm({ audio_file: file });
-    } else if (link) {
-      setAudioForm({ audio_link: link });
-    }
-  }, [file, link]);
 
   function handleSongLinkSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,7 +15,7 @@ export default function AudioPart1() {
     const songLink = formData.get("song-link") as string;
 
     if (isValidYouTubeUrl(songLink)) {
-      setLink(songLink);
+      setAudioForm({ audio_link: songLink });
     } else {
       toast({
         variant: "destructive",
@@ -56,7 +45,11 @@ export default function AudioPart1() {
       <span className="font-heading mx-auto mt-4 block w-max font-semibold">
         OR
       </span>
-      <FileUpload setFile={setFile} />
+      <FileUpload
+        setFile={(file) => {
+          if (file) setAudioForm({ audio_file: file });
+        }}
+      />
     </div>
   );
 }

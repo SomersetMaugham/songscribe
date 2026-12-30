@@ -3,7 +3,6 @@
 public/vendor/
 test-results/
 # ESLint가 자기 형식으로 쓴다
-eslint-suppressions.json
 playwright-report/
 # 실제 백엔드 응답과 그 설명
 tests/fixtures/

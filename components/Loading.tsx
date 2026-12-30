@@ -10,11 +10,9 @@ interface Props {
 export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
   const [infoTrigger, setInfoTrigger] = useState(true);
   const infoRef = useRef<HTMLHeadingElement>(null);
-  const [info, setInfo] = useState<string | null>(null);
-  const [index, setIndex] = useState(-1);
-  if (index === -1) {
-    setIndex(Math.floor(Math.random() * infoList.length));
-  }
+  const [index, setIndex] = useState(() =>
+    Math.floor(Math.random() * infoList.length),
+  );
 
   const dots = Array.from({ length: dotCount }, (_, index) => (
     <span
@@ -32,7 +30,6 @@ export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
       randomIndex = Math.floor(Math.random() * infoList.length);
     } while (randomIndex === index);
 
-    setInfo(infoList[randomIndex]);
     setIndex(randomIndex);
     setInfoTrigger(true);
   };
@@ -65,7 +62,7 @@ export default function Loading({ text = "Loading", dotCount = 3 }: Props) {
           ref={infoRef}
           className="font-body leading-wide h-20 max-w-[50ch] text-center text-base italic text-card-foreground"
         >
-          {info ?? infoList[index]}
+          {infoList[index]}
         </h2>
       </CSSTransition>
     </>

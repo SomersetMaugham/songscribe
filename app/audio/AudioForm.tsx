@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CSSTransition } from "react-transition-group";
 import { useTranscription } from "@/app/audio/AudioProvider";
 import AudioPart1 from "@/app/audio/AudioPart1";
@@ -16,13 +16,11 @@ export default function AudioForm({
 }: {
   setFormComplete: (value: boolean) => void;
 }) {
-  const { audioForm, setAudioForm, startConversion, songName } =
-    useTranscription();
+  const { audioForm, setAudioForm, startConversion } = useTranscription();
   const [isPart2Visible, setIsPart2Visible] = useState(false);
   const [isPart3Visible, setIsPart3Visible] = useState(false);
   const [isLoadingVisible, setisLoadingVisible] = useState(false);
   const [isLoadingFinished, setisLoadingFinished] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const isPart1Complete =
     audioForm.audio_file != undefined ||
     audioForm.audio_link != undefined ||
@@ -34,45 +32,33 @@ export default function AudioForm({
   const part3Ref = useRef(null);
   const loadingRef = useRef(null);
 
-  useEffect(() => {
-    if (audioForm.separation_mode) setIsPart2Visible(false);
-  }, [audioForm]);
+  async function submitForm() {
+    try {
+      const file =
+        audioForm.audio_file ??
+        (await downloadYouTubeAudio(audioForm.audio_link!));
+      const tempo = audioForm.tempo || (await getTempo(file));
+      setAudioForm((prev) => ({ ...prev, audio_file: file, tempo }));
 
-  useEffect(() => {
-    if (!isSubmitting) return;
-    if (isSubmitting) setIsPart3Visible(false);
-
-    async function submitForm() {
-      try {
-        const file =
-          audioForm.audio_file ??
-          (await downloadYouTubeAudio(audioForm.audio_link!));
-        const tempo = audioForm.tempo || (await getTempo(file));
-        setAudioForm((prev) => ({ ...prev, audio_file: file, tempo }));
-        songName.current = file.name.split(".")[0];
-
-        const stems = await separate({
-          file,
-          mode: audioForm.separation_mode!,
-          tempo,
-          startTime: audioForm.start_time,
-          endTime: audioForm.end_time,
-        });
-        startConversion(stems, tempo);
-      } catch (error) {
-        setAudioForm({});
-        toast({
-          variant: "destructive",
-          title: "Uh oh! Error Isolating Audio!",
-          description: describeError(error, Boolean(audioForm.audio_link)),
-        });
-      } finally {
-        setIsSubmitting(false);
-        setisLoadingVisible(false);
-      }
+      const stems = await separate({
+        file,
+        mode: audioForm.separation_mode!,
+        tempo,
+        startTime: audioForm.start_time,
+        endTime: audioForm.end_time,
+      });
+      startConversion(stems, tempo);
+    } catch (error) {
+      setAudioForm({});
+      toast({
+        variant: "destructive",
+        title: "Uh oh! Error Isolating Audio!",
+        description: describeError(error, Boolean(audioForm.audio_link)),
+      });
+    } finally {
+      setisLoadingVisible(false);
     }
-    submitForm();
-  }, [isSubmitting]);
+  }
 
   return (
     <div className="mb-20 flex h-max">
@@ -97,10 +83,13 @@ export default function AudioForm({
 
       <CSSTransition
         nodeRef={part2Ref}
-        in={isPart2Visible}
+        in={isPart2Visible && !audioForm.separation_mode}
         timeout={700}
         classNames="fade"
-        onExited={() => setIsPart3Visible(true)}
+        onExited={() => {
+          setIsPart2Visible(false);
+          setIsPart3Visible(true);
+        }}
         unmountOnExit
       >
         <div
@@ -122,7 +111,7 @@ export default function AudioForm({
         onExited={() => {
           setisLoadingVisible(true);
           setisLoadingFinished(false);
-          setIsSubmitting(true);
+          submitForm();
         }}
         unmountOnExit
       >
