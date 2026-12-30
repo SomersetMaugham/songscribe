@@ -8,6 +8,7 @@ import AudioPart3 from "@/app/audio/AudioPart3";
 import { ApiError } from "@/lib/api/errors";
 import { useToast } from "@/hooks/use-toast";
 import Loading from "@/components/Loading";
+import SavedWorkCard from "@/components/SavedWorkCard";
 
 interface Props {
   /** 사라지는 동안에는 지금 단계가 아니라 이전 단계를 그려야 해서 밖에서 받는다. */
@@ -15,7 +16,8 @@ interface Props {
 }
 
 const AudioForm = forwardRef<HTMLDivElement, Props>(({ step }, ref) => {
-  const { audioForm, transcribe } = useTranscription();
+  const { audioForm, transcribe, savedWork, restoreWork, discardWork } =
+    useTranscription();
   const { toast } = useToast();
 
   async function handleSubmit(options: Options) {
@@ -41,6 +43,17 @@ const AudioForm = forwardRef<HTMLDivElement, Props>(({ step }, ref) => {
             <h1 className="w-[15ch] text-center text-3xl font-bold md:w-auto md:text-4xl">
               Upload the song you want to transcribe
             </h1>
+            {savedWork && (
+              <SavedWorkCard
+                work={savedWork}
+                onContinue={restoreWork}
+                onDiscard={() => {
+                  discardWork();
+                  // 누른 버튼이 사라지므로 다음에 할 일로 초점을 옮긴다
+                  document.getElementById("song-link")?.focus();
+                }}
+              />
+            )}
             <AudioPart1 />
           </>
         )}

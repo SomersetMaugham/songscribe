@@ -13,6 +13,7 @@ export interface FlowState {
 }
 
 export type FlowEvent =
+  | { type: "restored"; form: AudioFormData }
   | { type: "songChosen"; song: Song }
   | { type: "modeChosen"; mode: SeparationMode }
   | { type: "optionsSubmitted"; options: Options }
@@ -26,6 +27,8 @@ export const initialFlow: FlowState = { step: "upload", form: {} };
 export function flowReducer(state: FlowState, event: FlowEvent): FlowState {
   const { step, form } = state;
   switch (event.type) {
+    case "restored":
+      return step === "upload" ? { step: "editing", form: event.form } : state;
     case "songChosen":
       if (step !== "upload") return state;
       return { step: "mode", form: event.song };
