@@ -94,7 +94,7 @@
 2. [x] 마이너·패치 업데이트 일괄 적용. `npm audit`는 11건에서 3건으로 줄었다. 남은 것은 Next(심각), Next에 든 postcss(높음), zod(높음)로 3번과 6번에서 풀린다
 3. [x] Next 16 + React 19. 화면 32장 비교, 개발 서버와 실제 백엔드(Small Band 15초)로 확인. `next dev`가 `AGENTS.md`에 에이전트 지시문을 써넣는 기능은 `next.config.js`에서 껐다
    - [x] 1단계에서 남긴 React Hook 지적 26건 수정. 예외 파일(`eslint-suppressions.json`)은 삭제
-4. [ ] TypeScript 6. 7은 컴파일러 API를 쓰는 도구(`typescript-eslint` 등)의 지원을 확인한 뒤 결정
+4. [x] TypeScript 6. 7은 `typescript-eslint`가 지원할 때 결정한다(8.79는 6.1 미만만 지원)
 5. [ ] Tailwind 4 + `tailwind-merge` 3. `autoprefixer`는 제거하고 화면별 스크린샷 비교
 6. [x] zod 4 + `@hookform/resolvers` 7. `npm audit` 0건
 7. [ ] wavesurfer 8: `normalize` 동작이 바뀌었다는 보고가 있으니 공식 릴리스 노트와 파형 모양 확인
