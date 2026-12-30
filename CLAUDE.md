@@ -26,7 +26,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 ## 환경 변수 (`.env.local`)
 
-`.env.example`을 복사해 만든다. 빌드는 없어도 되지만 `/audio` 흐름은 아래 값과 실행 중인 백엔드가 있어야 동작한다. 로컬 백엔드 실행 명령은 `docs/PLAN.md`의 0단계에 있다. `tests/fixtures/backend/`는 실제 백엔드 응답이므로 손으로 고치지 않고 `generate.sh`로 다시 만든다.
+`.env.example`을 복사해 만든다. 빌드는 없어도 되지만 `/audio` 흐름은 아래 값과 실행 중인 백엔드가 있어야 동작한다. 로컬 백엔드 실행 명령은 `docs/PLAN.md`의 0단계에 있다. `npm run local`은 원본 이미지에 yt-dlp만 새로 넣은 이미지(`scripts/backend/Dockerfile`)를 쓴다. YouTube 링크가 다시 막히면 그 파일의 버전을 올린다. `tests/fixtures/backend/`는 실제 백엔드 응답이므로 손으로 고치지 않고 `generate.sh`로 다시 만든다.
 
 - `NEXT_PUBLIC_API_BASE_URL`: Python 백엔드 주소
 
