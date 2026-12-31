@@ -119,7 +119,7 @@
 - [ ] 라이선스 확인: `songscribe-api`에는 라이선스가 없어 수정·배포 전에 저작자 허락이 필요하다. 드럼 변환용 ADTOF는 CC BY-NC-SA 4.0(비상업)이다
 - [ ] B1~B3 수정: 요청별 임시 폴더, 서버가 만든 파일 이름, CORS 환경 변수화
 - [ ] B5: 음량이 기준보다 작은 스템은 변환을 건너뛰고 "소리 없음"으로 표시
-- [ ] yt-dlp 갱신과 JavaScript 런타임 추가. 서버 IP에서는 YouTube 봇 확인에 막힐 수 있어 파일 업로드를 기본 경로로 둔다
+- [x] B4: yt-dlp 갱신과 JavaScript 런타임(deno) 추가. 백엔드 저장소는 고치지 않고 `scripts/backend/Dockerfile`이 원본 이미지 위에 덧씌우며, `npm run local`만 이 이미지를 쓴다. 실패하던 영상 1개로 확인. 서버 IP에서는 YouTube 봇 확인에 막힐 수 있어 파일 업로드를 기본 경로로 둔다
 - [ ] 작업 큐: 업로드 → 작업 ID → 진행률 조회. 긴 요청의 타임아웃을 없앤다
 - [ ] Demucs·torch 갱신. BS-RoFormer 6스템은 같은 곡으로 비교한 뒤 교체 여부 결정
 - [ ] TensorFlow 의존(Basic Pitch, ADTOF)을 별도 프로세스로 분리하거나 대체

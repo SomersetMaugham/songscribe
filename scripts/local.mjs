@@ -1,15 +1,19 @@
 // 백엔드(Docker)와 앱을 함께 켠다. Ctrl+C를 누르면 함께 끈다.
 import { spawn, spawnSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const root = resolve(import.meta.dirname, "..");
 const container = "songscribe-api";
-// 시험한 판에 고정한다
-const image =
-  "gabeserna/songscribe-api@sha256:68336acb9e3b75b6874ee10a7d1f224bb8c96ca1ec56a90ed651540f39961e76";
+const imageSource = resolve(root, "scripts/backend");
+// Dockerfile을 고치면 이름이 바뀌어 이미지와 컨테이너를 새로 만든다
+const image = `songscribe-api:${createHash("sha256")
+  .update(readFileSync(resolve(imageSource, "Dockerfile")))
+  .digest("hex")
+  .slice(0, 12)}`;
 const backendUrl = "http://127.0.0.1:8010";
 // 백엔드의 CORS가 이 주소만 허용한다
 const appUrl = "http://localhost:3000";
@@ -118,23 +122,45 @@ async function ensureDocker() {
 }
 
 async function startBackend() {
-  const exists =
-    spawnSync("docker", ["container", "inspect", container], {
-      stdio: "ignore",
-    }).status === 0;
+  if (inspect("image", image, "{{.Id}}") === null) {
+    console.log(
+      "Preparing the backend (the first time downloads about 4 GB)...",
+    );
+    await run("docker", [
+      ...["build", "--platform", "linux/amd64", "--tag", image],
+      imageSource,
+    ]);
+  }
+
+  const currentImage = inspect("container", container, "{{.Config.Image}}");
   backendStarted = true;
-  if (exists) {
+  if (currentImage === image) {
     // 곡을 나눌 때마다 메모리가 쌓여서, 켜져 있어도 새로 시작한다
     console.log("Starting the backend...");
     await run("docker", ["restart", container], { quiet: true });
     return;
   }
-  console.log("Starting the backend (the first time downloads about 4 GB)...");
+  if (currentImage !== null) {
+    // 컨테이너에는 임시 파일만 있어서 지워도 잃는 작업이 없다
+    console.log("Replacing the old backend...");
+    await run("docker", ["rm", "--force", container], { quiet: true });
+  }
+  console.log("Starting the backend...");
   await run("docker", [
     ...["run", "--detach", "--name", container],
     ...["--platform", "linux/amd64", "--env", "LIMIT_CPU=1"],
     ...["--publish", "127.0.0.1:8010:8000", image],
   ]);
+}
+
+/** 이미지나 컨테이너의 값 하나를 읽는다. 없으면 null이다. */
+function inspect(type, name, format) {
+  const { status, stdout } = spawnSync(
+    "docker",
+    [type, "inspect", "--format", format, name],
+    { encoding: "utf8" },
+  );
+  return status === 0 ? stdout.trim() : null;
 }
 
 /** 백엔드는 메모리가 모자라면 스스로 꺼진다. 앱에서 다시 시도할 수 있게 켜 둔다. */

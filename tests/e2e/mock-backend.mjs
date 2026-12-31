@@ -48,7 +48,8 @@ createServer(async (req, res) => {
   if (path === "/__log") return json(200, requests);
   if (path === "/__reset") {
     requests = [];
-    // 예: {"/audio-to-midi": [500]} 이면 다음 한 번을 500으로 답한다
+    // 예: {"/audio-to-midi": [500]} 이면 다음 한 번을 500으로 답한다.
+    // 오류 문구까지 정하려면 숫자 대신 {status, error}를 쓴다
     failures = body.length ? JSON.parse(body) : {};
     return json(200, {});
   }
@@ -59,7 +60,10 @@ createServer(async (req, res) => {
     : {};
   requests.push({ path, method: req.method, form });
   const failure = failures[path]?.shift();
-  if (failure) return json(failure, { error: "mock failure" });
+  if (failure) {
+    const { status = failure, error = "mock failure" } = failure;
+    return json(status, { error });
+  }
 
   const send = async (type, name) => {
     await sleep(150);

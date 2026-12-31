@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { isStemName, Stem, stemInfo, StemName } from "@/lib/stems";
 import type { MidiAdjustments, SeparationMode } from "@/lib/types";
-import { request } from "./errors";
+import { ApiError, request, YouTubeError } from "./errors";
 
 function post(path: string, fields: Record<string, string | Blob | undefined>) {
   const body = new FormData();
@@ -16,7 +16,13 @@ function post(path: string, fields: Record<string, string | Blob | undefined>) {
 }
 
 export async function downloadYouTubeAudio(url: string): Promise<File> {
-  const response = await post("/yt-to-mp3", { youtube_url: url });
+  const response = await post("/yt-to-mp3", { youtube_url: url }).catch(
+    (error) => {
+      if (error instanceof ApiError && !error.unreachable)
+        throw new YouTubeError(error.message, error.status);
+      throw error;
+    },
+  );
   const blob = await response.blob();
   return new File([blob], "youtube_audio.mp3", { type: blob.type });
 }

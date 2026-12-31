@@ -13,6 +13,19 @@ export class ApiError extends Error {
   }
 }
 
+/** 백엔드가 YouTube에서 음원을 받지 못했다. 분리 실패와 안내가 다르다. */
+export class YouTubeError extends ApiError {
+  constructor(message: string, status?: number) {
+    super(message, status);
+    this.name = "YouTubeError";
+  }
+
+  /** 백엔드는 6분이 넘는 영상을 받지 않는다. 다른 실패와 상태 코드가 같아 문구로 가린다. */
+  get tooLong() {
+    return this.message.includes("Song is too long");
+  }
+}
+
 /** 성공 응답만 돌려주는 fetch. 그 밖의 모든 결과는 ApiError다. */
 export async function request(
   url: string,

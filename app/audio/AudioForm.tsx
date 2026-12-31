@@ -5,7 +5,7 @@ import type { Options, Step } from "@/app/audio/audioFlow";
 import AudioPart1 from "@/app/audio/AudioPart1";
 import AudioPart2 from "@/app/audio/AudioPart2";
 import AudioPart3 from "@/app/audio/AudioPart3";
-import { ApiError } from "@/lib/api/errors";
+import { describeError } from "@/app/audio/describeError";
 import { useToast } from "@/hooks/use-toast";
 import Loading from "@/components/Loading";
 import SavedWorkCard from "@/components/SavedWorkCard";
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const AudioForm = forwardRef<HTMLDivElement, Props>(({ step }, ref) => {
-  const { audioForm, transcribe, savedWork, restoreWork, discardWork } =
+  const { transcribe, savedWork, restoreWork, discardWork } =
     useTranscription();
   const { toast } = useToast();
 
@@ -27,7 +27,7 @@ const AudioForm = forwardRef<HTMLDivElement, Props>(({ step }, ref) => {
       toast({
         variant: "destructive",
         title: "Uh oh! Error Isolating Audio!",
-        description: describeError(error, Boolean(audioForm.audio_link)),
+        description: describeError(error),
       });
     }
   }
@@ -82,28 +82,3 @@ const AudioForm = forwardRef<HTMLDivElement, Props>(({ step }, ref) => {
 AudioForm.displayName = "AudioForm";
 
 export default AudioForm;
-
-function describeError(error: unknown, fromYouTube: boolean): string {
-  if (!(error instanceof ApiError)) return "Failed to isolate audio.";
-  if (error.unreachable) return "Make sure the backend server is running.";
-  // 백엔드는 YouTube의 봇 확인에 막힌 것도 400으로 답한다
-  if (fromYouTube && error.message.includes("bot"))
-    return "Unable to access YouTube. Please upload your song as a file instead. Sorry :(";
-
-  switch (error.status) {
-    case 400:
-      return fromYouTube
-        ? "Bad Request. Make sure the song is no longer than 6 minutes."
-        : "Invalid Form Data.";
-    case 401:
-      return "Forbidden. Please try again later.";
-    case 404:
-      return "Endpoint not Found.";
-    case 422:
-      return "Invalid Form Syntax.";
-    case 500:
-      return "Internal Server Error.";
-    default:
-      return "Failed to isolate audio.";
-  }
-}
