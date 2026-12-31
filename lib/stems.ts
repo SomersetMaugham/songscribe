@@ -4,11 +4,13 @@ export const STEMS = {
     title: "Vocals",
     voice: "synth",
     midi: { number: 80, name: "lead 1 (square)", family: "synth lead" },
+    twoStaves: "singers",
   },
   no_vocals: {
     title: "No Vocals",
     voice: "guitar",
     midi: { number: 1, name: "acoustic grand piano", family: "keyboard" },
+    twoStaves: "hands",
   },
   drums: {
     title: "Drums",
@@ -30,11 +32,13 @@ export const STEMS = {
     title: "Piano",
     voice: "piano",
     midi: { number: 1, name: "bright acoustic piano", family: "keyboard" },
+    twoStaves: "hands",
   },
   other: {
     title: "Other",
     voice: "guitar",
     midi: { number: 20, name: "reed organ", family: "organ" },
+    twoStaves: "hands",
   },
 } as const satisfies Record<string, StemInfo>;
 
@@ -46,6 +50,8 @@ interface StemInfo {
   voice: Voice;
   midi: { number: number; name: string; family: string };
   percussion?: boolean;
+  /** 음역이 넓으면 두 단 보표로 적는다. 무엇을 기준으로 나누는지 정한다. */
+  twoStaves?: "hands" | "singers";
 }
 
 export type MidiState =
