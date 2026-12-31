@@ -97,6 +97,20 @@ function buildSpellingTable(
 const G2_CLEF = '<clef number="1"><sign>G</sign><line>2</line></clef>';
 const F4_CLEF = '<clef number="2"><sign>F</sign><line>4</line></clef>';
 
+/** 한 단 보표의 가온음자리표를 음역에 맞는 익숙한 음자리표로 바꾼다. */
+function replaceAltoClef(attributes: string, partXml: string): string {
+  const octaves = [...partXml.matchAll(/<octave>(-?\d+)<\/octave>/g)].map(
+    (match) => Number(match[1]),
+  );
+  const average =
+    octaves.reduce((sum, octave) => sum + octave, 0) / octaves.length;
+  const clef =
+    average < 3.5
+      ? "<sign>F</sign><line>4</line>"
+      : "<sign>G</sign><line>2</line>";
+  return attributes.replace(/<sign>C<\/sign>\s*<line>\d<\/line>/g, () => clef);
+}
+
 function fixPartClefs(partXml: string): string {
   let seenAttributes = false;
   return partXml.replace(
@@ -111,7 +125,7 @@ function fixPartClefs(partXml: string): string {
       if (!seenAttributes) {
         seenAttributes = true;
         if (!/<staves(?=\s|>)[^>]*>\s*2\s*<\/staves>/.test(inner)) {
-          return `${open}${inner}${close}${trailingWs}`;
+          return `${open}${replaceAltoClef(inner, partXml)}${close}${trailingWs}`;
         }
         let replaced = false;
         let nextInner = inner.replace(
@@ -178,6 +192,10 @@ export function correctMusicXml(
     .replace(/<work\b[^>]*\/>\s*/g, "")
     .replace(/<movement-title\b[^>]*>[\s\S]*?<\/movement-title>\s*/g, "")
     .replace(/<movement-title\b[^>]*\/>\s*/g, "")
+    // MuseScore는 짧게 끊긴 음마다 스타카토를 붙인다. 연주자가 뜻한 것이 아니다
+    .replace(/<staccato\b[^>]*\/>\s*/g, "")
+    .replace(/<articulations>\s*<\/articulations>\s*/g, "")
+    .replace(/<notations>\s*<\/notations>\s*/g, "")
     .replace(
       /(<score-partwise\b[^>]*>)/,
       (_, open: string) =>

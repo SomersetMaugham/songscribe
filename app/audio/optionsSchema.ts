@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** 이보다 짧은 구간은 백엔드가 박자에 맞추다가 무시하고 곡 끝까지 처리할 수 있다. */
+/** 이보다 짧은 구간에서는 악보로 쓸 만한 마디가 나오지 않는다. */
 export const MIN_SECTION_SECONDS = 5;
 
 const optionalWholeNumber = z
@@ -17,7 +17,11 @@ export function createOptionsSchema(duration: number | null) {
     .object({
       start_time: optionalWholeNumber,
       end_time: optionalWholeNumber,
-      tempo: optionalWholeNumber,
+      tempo: z
+        .int()
+        .min(30, "Enter a tempo between 30 and 300")
+        .max(300, "Enter a tempo between 30 and 300")
+        .optional(),
     })
     .superRefine(({ start_time, end_time }, ctx) => {
       const fail = (path: "start_time" | "end_time", message: string) =>

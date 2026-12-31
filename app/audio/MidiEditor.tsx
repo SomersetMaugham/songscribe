@@ -11,6 +11,7 @@ import { useTranscription } from "./AudioProvider";
 import { useToast } from "@/hooks/use-toast";
 import { MidiState, stemInfo } from "@/lib/stems";
 import { ApiError } from "@/lib/api/errors";
+import { steadyBeats } from "@/lib/score/beatGrid";
 import mergeMidi from "@/utils/mergeMidi";
 import { MidiAdjustments as Adjustments } from "@/lib/types";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -122,7 +123,7 @@ const MidiEditor = forwardRef(
         );
         const { combinedMidiBuffer, key } = await mergeMidi(
           midiFiles,
-          audioForm.tempo as number,
+          audioForm.beats ?? steadyBeats(audioForm.tempo!),
           stems.map(({ name }) => name),
           songName,
         );

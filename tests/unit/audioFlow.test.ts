@@ -7,12 +7,16 @@ import {
 } from "@/app/audio/audioFlow";
 
 const file = new File([], "song.mp3");
+const beats = [
+  { time: 0, position: 1 },
+  { time: 0.6, position: 2 },
+];
 const events = {
   restored: { type: "restored", form: { audio_file: file, tempo: 98 } },
   song: { type: "songChosen", song: { audio_link: "https://youtu.be/x" } },
   mode: { type: "modeChosen", mode: "Duet" },
   options: { type: "optionsSubmitted", options: { start_time: 5 } },
-  separated: { type: "separated", file, tempo: 98 },
+  separated: { type: "separated", file, tempo: 98, beats },
   failed: { type: "separationFailed" },
   exported: { type: "exported" },
 } satisfies Record<string, FlowEvent>;
@@ -35,6 +39,7 @@ describe("flowReducer", () => {
         separation_mode: "Duet",
         start_time: 5,
         tempo: 98,
+        beats,
       },
     });
   });

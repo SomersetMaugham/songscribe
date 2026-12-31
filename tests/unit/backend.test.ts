@@ -1,4 +1,9 @@
-import { convertToMidi, readStems, separate } from "@/lib/api/backend";
+import {
+  convertToMidi,
+  findBeats,
+  readStems,
+  separate,
+} from "@/lib/api/backend";
 import { ApiError } from "@/lib/api/errors";
 import { expect, test, vi } from "vitest";
 import { fixture } from "./fixtures";
@@ -30,12 +35,29 @@ test.each([
 
 test("깨진 zip은 오류로 알린다", async () => {
   stubFetch(new Response("not a zip"));
-  await expect(separate({ file, mode: "Duet", tempo: 120 })).rejects.toThrow();
+  await expect(separate({ file, mode: "Duet" })).rejects.toThrow();
 });
 
-test("Solo는 정렬한 음원을 no_vocals 하나로 돌려준다", async () => {
+test("박을 찾을 때 고른 구간과 템포를 보낸다", async () => {
+  const section = {
+    start: 57.99,
+    end: 100.82,
+    beats: [{ time: 0.05, position: 1 }],
+  };
+  const fetch = stubFetch(Response.json(section));
+  const found = await findBeats({ file, startTime: 60, tempo: 95 });
+  expect(found).toEqual(section);
+  const [url, init] = fetch.mock.calls[0];
+  const body = init.body as FormData;
+  expect(url).toMatch(/\/beats$/);
+  expect(body.get("start_time")).toBe("60");
+  expect(body.get("tempo")).toBe("95");
+  expect(body.has("end_time")).toBe(false);
+});
+
+test("Solo는 자른 음원을 no_vocals 하나로 돌려준다", async () => {
   const fetch = stubFetch(new Response("wav"));
-  const stems = await separate({ file, mode: "Solo", tempo: 120, endTime: 9 });
+  const stems = await separate({ file, mode: "Solo", endTime: 9 });
   expect(stems.map((stem) => stem.name)).toEqual(["no_vocals"]);
   const [url, init] = fetch.mock.calls[0];
   const body = init.body as FormData;
@@ -49,6 +71,27 @@ test("드럼만 percussion으로 변환을 요청한다", async () => {
   await convertToMidi(drums, 120);
   const body = fetch.mock.calls[0][1].body as FormData;
   expect(body.get("percussion")).toBe("true");
+});
+
+test("낼 수 없는 음은 처음부터 빼고, 사용자가 고른 범위를 앞세운다", async () => {
+  const fetch = stubFetch(new Response("midi"));
+  const bass = { name: "bass", audioBlob: new Blob(["x"]) } as const;
+  const sent = async (adjustments?: { maximum_frequency: string }) => {
+    await convertToMidi(
+      bass,
+      120,
+      adjustments && {
+        onset_threshold: "0.5",
+        frame_threshold: "0.3",
+        minimum_note_length: "127",
+        ...adjustments,
+      },
+    ).catch(() => {});
+    const body = fetch.mock.lastCall![1].body as FormData;
+    return [body.get("minimum_frequency"), body.get("maximum_frequency")];
+  };
+  expect(await sent()).toEqual(["30", "350"]);
+  expect(await sent({ maximum_frequency: "500" })).toEqual(["30", "500"]);
 });
 
 test("같은 스템도 요청마다 다른 파일 이름으로 보낸다", async () => {

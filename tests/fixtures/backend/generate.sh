@@ -14,15 +14,17 @@ post() { # <저장할 파일> <curl 인자...>
   echo "saved $(basename "$out")"
 }
 
+post "$HERE/beats.json" -F "audio_file=@$AUDIO/demo.mp3" "$API/beats"
+
 # 분리 응답: 저장소 크기를 줄이려고 3초만 쓴다
-post "$HERE/align-solo.wav" -F "audio_file=@$AUDIO/rude_alpha_guitar.wav" -F tempo=120 -F start_time=0 -F end_time=3 "$API/align-audio"
+post "$HERE/align-solo.wav" -F "audio_file=@$AUDIO/rude_alpha_guitar.wav" -F end_time=3 "$API/align-audio"
 for mode in "Duet" "Small Band" "Full Band"; do
   name="$(echo "$mode" | tr 'A-Z ' 'a-z-')"
-  post "$HERE/split-$name.zip" -F "audio_file=@$AUDIO/demo.mp3" -F "separation_mode=$mode" -F tempo=120 -F start_time=0 -F end_time=3 "$API/split-audio"
+  post "$HERE/split-$name.zip" -F "audio_file=@$AUDIO/demo.mp3" -F "separation_mode=$mode" -F end_time=3 "$API/split-audio"
 done
 
 # MIDI 응답: 음이 충분하도록 15초 구간의 Full Band 스템을 변환한다
-post "$TMP/full.zip" -F "audio_file=@$AUDIO/demo.mp3" -F "separation_mode=Full Band" -F tempo=120 -F start_time=0 -F end_time=15 "$API/split-audio"
+post "$TMP/full.zip" -F "audio_file=@$AUDIO/demo.mp3" -F "separation_mode=Full Band" -F end_time=15 "$API/split-audio"
 unzip -q "$TMP/full.zip" -d "$TMP/stems"
 for stem in vocals bass guitar piano other; do
   post "$HERE/midi-$stem.mid" -F "audio_file=@$TMP/stems/$stem.mp3" -F tempo=120 "$API/audio-to-midi"

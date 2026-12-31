@@ -1,39 +1,46 @@
 import { Midi } from "tonejs-midi-fix";
 import { KeySignatureEvent } from "tonejs-midi-fix/dist/Header";
 import { Instrument } from "tonejs-midi-fix/dist/Instrument";
+import { averageTempo, createBeatGrid } from "@/lib/score/beatGrid";
 import { stemInfo, StemName } from "@/lib/stems";
+import type { Beat } from "@/lib/types";
 
+/**
+ * 스템 MIDI를 하나로 합친다. 스템의 음은 연주된 시각에 있으므로 `beats`를 따라
+ * 일정한 템포의 악보 위치로 옮긴다.
+ */
 export default async function mergeMidi(
   midiFiles: Array<ArrayBuffer>,
-  tempo: number,
+  beats: Beat[],
   names: StemName[],
   songName: string,
 ): Promise<{ combinedMidiBuffer: ArrayBuffer; key: string }> {
   const combinedMidi = new Midi();
+  const midis = midiFiles.map((file) => new Midi(file));
+  const firstSound = midis
+    .flatMap((midi) => midi.tracks.flatMap((track) => track.notes))
+    .reduce((earliest, { time }) => Math.min(earliest, time), Infinity);
+  const { toBeats, beatsPerBar } = createBeatGrid(beats, firstSound);
   let currentChannel = 0;
 
   combinedMidi.header.timeSignatures = [
-    { ticks: 0, timeSignature: [4, 4], measures: 0 },
+    { ticks: 0, timeSignature: [beatsPerBar, 4], measures: 0 },
   ];
-  const mostCommonKeySignature = getMostCommonKeySignature(midiFiles);
+  const mostCommonKeySignature = getMostCommonKeySignature(midis);
   const key = mostCommonKeySignature
     ? `${mostCommonKeySignature.key} ${mostCommonKeySignature.scale}`
     : "Unknown key";
   if (mostCommonKeySignature)
     combinedMidi.header.keySignatures = [mostCommonKeySignature];
-  combinedMidi.header.setTempo(Math.round(tempo));
+  combinedMidi.header.setTempo(averageTempo(beats));
   combinedMidi.header.name = songName;
   combinedMidi.header.update();
 
-  const ratio = combinedMidi.header.ppq / 220;
-  const scaleFactor = ratio / ratio;
-  // ^ Don't ask me why I have to multiply everything by 1
-  // It just works, okay? ¯\_(ツ)_/¯
+  const toTicks = (seconds: number) =>
+    Math.round(toBeats(seconds) * combinedMidi.header.ppq);
 
   let i = 0;
-  for (const file of midiFiles) {
-    const midi = new Midi(file);
-
+  for (const midi of midis) {
     for (const track of midi.tracks) {
       const newTrack = combinedMidi.addTrack();
       const name = names[i];
@@ -45,12 +52,15 @@ export default async function mergeMidi(
 
       // Adjust the notes
       track.notes.forEach((note) => {
+        const ticks = toTicks(note.time);
         newTrack.addNote({
           midi: note.midi,
-          time: note.time * scaleFactor,
-          duration: note.duration * scaleFactor,
+          ticks,
+          durationTicks: Math.max(
+            1,
+            toTicks(note.time + note.duration) - ticks,
+          ),
           velocity: note.velocity,
-          pitch: note.pitch,
         });
       });
 
@@ -65,14 +75,13 @@ export default async function mergeMidi(
 }
 
 function getMostCommonKeySignature(
-  midiFiles: Array<ArrayBuffer>,
+  midis: Midi[],
 ): KeySignatureEvent | undefined {
   const counts: {
     [key: string]: { count: number; keySignature: KeySignatureEvent };
   } = {};
 
-  midiFiles.forEach((file) => {
-    const midi = new Midi(file);
+  midis.forEach((midi) => {
     midi.header.keySignatures.map((keySig) => {
       const key = `${keySig.key} ${keySig.scale}`;
       if (counts[key]) {
