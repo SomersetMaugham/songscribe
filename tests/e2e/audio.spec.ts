@@ -116,8 +116,9 @@ test("Full Band: 악보를 만들고 재생·표시·PDF·MusicXML을 내려받�
   expect(xmlDownload.suggestedFilename()).toBe("demo.musicxml");
   const xmlPath = await xmlDownload.path();
   const xmlText = readFileSync(xmlPath!, "utf8");
-  expect(xmlText).toContain("<fifths>-6</fifths>");
-  expect(xmlText).toMatch(/tempo="120(\.0+)?"/);
+  expect(xmlText).toContain("<fifths>6</fifths>");
+  // 입력한 120이 아니라 박에서 잰 빠르기를 적는다
+  expect(xmlText).toMatch(/tempo="62(\.0+)?"/);
   expect(xmlText).toContain("<part-name>Vocals</part-name>");
   expect(xmlText).toContain("<part-abbreviation>Vocals</part-abbreviation>");
   expect(xmlText).toContain("<part-name>Guitar</part-name>");
@@ -336,7 +337,10 @@ test("시각과 템포에 음수를 넣으면 알리고 제출하지 않는다",
   for (const field of fields) await page.getByLabel(field).fill("-1");
   await page.getByRole("button", { name: "Transcribe" }).click();
   const message = page.getByText("Number must be greater than or equal to 0");
-  await expect(message).toHaveCount(3);
+  await expect(message).toHaveCount(2);
+  await expect(
+    page.getByText("Enter a tempo between 30 and 300"),
+  ).toBeVisible();
 
   // 고치면 문구가 사라지고, 비워 둔 칸은 문제 삼지 않는다
   await page.getByLabel("Start Time").fill("0");
@@ -516,7 +520,8 @@ test("분리에 실패한 뒤 다른 모드로 다시 제출할 수 있다", asy
   await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible({
     timeout: 20_000,
   });
-  expect((await conversions(page))[0].form.tempo).toBe("90");
+  const tempos = (await requests(page, "/beats")).map((r) => r.form.tempo);
+  expect(tempos).toEqual(["120", "90"]);
 });
 
 test("분리를 기다리다 화면을 떠나면 MIDI 변환을 시작하지 않는다", async ({
@@ -575,8 +580,11 @@ test("곡의 길이를 보여 주고 잘못된 시각은 제출하지 않는다"
   await expect(page.getByRole("heading", { name: "No Vocals" })).toBeVisible({
     timeout: 20_000,
   });
-  const [{ form }] = await requests(page, "/align-audio");
-  expect([form.start_time, form.end_time]).toEqual(["2", "12"]);
+  const [{ form: wanted }] = await requests(page, "/beats");
+  expect([wanted.start_time, wanted.end_time]).toEqual(["2", "12"]);
+  // 자를 때는 백엔드가 마디에 맞춰 넓힌 구간을 쓴다
+  const [{ form: cut }] = await requests(page, "/align-audio");
+  expect([cut.start_time, cut.end_time]).toEqual([undefined, "31.74"]);
 });
 
 test("음원이 아닌 파일을 끌어다 놓으면 알리고 넘어가지 않는다", async ({
@@ -824,7 +832,7 @@ test("복구: 변환 중에 새로고침해도 남은 스템만 변환해 악보
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("4 of 4 ready")).toBeVisible({ timeout: 20_000 });
   expect(await conversions(page)).toHaveLength(4);
-  expect((await conversions(page)).every((c) => c.form.tempo === "120")).toBe(
+  expect((await conversions(page)).every((c) => c.form.tempo === "62")).toBe(
     true,
   );
 

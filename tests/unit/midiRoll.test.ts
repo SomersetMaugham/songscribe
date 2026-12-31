@@ -8,10 +8,10 @@ const midiBlob = (name: string) =>
 
 describe("parseRoll", () => {
   it("음과 템포를 읽고 드럼인지 구분한다", async () => {
-    const bass = await parseRoll(midiBlob("midi-bass.mid"));
-    expect(bass.notes.length).toBeGreaterThan(0);
-    expect(bass.tempo).toBeGreaterThan(0);
-    expect(bass.isPercussion).toBe(false);
+    const guitar = await parseRoll(midiBlob("midi-guitar.mid"));
+    expect(guitar.notes.length).toBeGreaterThan(0);
+    expect(guitar.tempo).toBeGreaterThan(0);
+    expect(guitar.isPercussion).toBe(false);
 
     const drums = await parseRoll(midiBlob("midi-drums.mid"));
     expect(drums.isPercussion).toBe(true);

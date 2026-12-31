@@ -39,8 +39,6 @@ test("백엔드가 꺼져 있으면 YouTube 탓으로 돌리지 않는다", asyn
 test("받은 뒤에 분리가 실패하면 YouTube 탓으로 돌리지 않는다", async () => {
   answer(400, "Invalid separation mode");
   const file = new File(["song"], "youtube_audio.mp3");
-  const error = await separate({ file, mode: "Duet", tempo: 120 }).catch(
-    (e) => e,
-  );
+  const error = await separate({ file, mode: "Duet" }).catch((e) => e);
   expect(describeError(error)).toBe("Invalid Form Data.");
 });

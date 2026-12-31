@@ -12,7 +12,7 @@ Flat.io를 없애고 악보 만들기·표시·재생·내려받기를 모두 �
 ## 2. 처리 순서
 
 ```
-합친 MIDI ─(quantizeMidi)→ 정리한 MIDI ─(webmscore Worker 1)→ MusicXML
+스템 MIDI + 박 ─(mergeMidi)→ 합친 MIDI ─(quantizeMidi)→ 정리한 MIDI ─(webmscore Worker 1)→ MusicXML
   ─(correctMusicXml)→ 고친 MusicXML ─(webmscore Worker 2)→ 임시표가 붙은 MusicXML
   ─(removePercussionKeys)→ 최종 MusicXML ─┬(Verovio Worker)→ 쪽별 SVG + 타임라인
                                           └(webmscore Worker 3, 누를 때만)→ PDF
@@ -56,6 +56,10 @@ Flat.io를 없애고 악보 만들기·표시·재생·내려받기를 모두 �
 - 다음 음까지 두 칸 이하로 비면 앞 음을 늘이고, 겹치면 앞 음을 끊는다. 그래서 한 보표에는 성부가 하나만 나온다. 북소리는 다음 소리까지, 길어도 4분음표다.
 - 두 단으로 적는 스템(`lib/stems.ts`의 `twoStaves`)은 트랙을 둘로 나눈다. 악기는 가온다가 기준이고, 노래는 함께 부르면 위아래로, 혼자 부르면 앞 음과 가까운 쪽으로 나눈다.
 - 템포, 박자표, 조표, 트랙 이름, 채널은 유지한다. MIDI 파싱은 `tonejs-midi-fix`를 쓴다.
+
+### `lib/score/beatGrid.ts`
+
+`createBeatGrid(beats, firstSound)`: 음원의 시각을 악보의 박으로 바꾸는 `toBeats`와 한 마디의 박 수를 준다. 박과 박 사이를 나눠 재므로 연주가 빨라지거나 느려져도 마디가 밀리지 않는다. 첫 박보다 앞선 음이 있으면 마디를 앞에 더한다. 박이 없는 옛 저장 작업은 `steadyBeats(tempo)`로 연다.
 
 ### `lib/score/musicXml.ts` (순수 함수, React·브라우저 API 없음)
 
@@ -103,7 +107,7 @@ Flat.io를 없애고 악보 만들기·표시·재생·내려받기를 모두 �
 
 ## 4. 테스트
 
-- 단위: `quantizeMidi`(격자, 화음, 틈과 겹침, 보표 나누기, 템포·조표·이름 유지), `fifthsOf`, `correctMusicXml`(모든 조표 -7~7에서 음높이 보존, 이름, 이스케이프, 모르는 조), `removePercussionKeys`.
+- 단위: `createBeatGrid`(흔들리는 박, 마디 중간 시작, 못갖춘마디), `quantizeMidi`(격자, 화음, 틈과 겹침, 보표 나누기, 템포·조표·이름 유지), `fifthsOf`, `correctMusicXml`(모든 조표 -7~7에서 음높이 보존, 이름, 이스케이프, 모르는 조), `removePercussionKeys`.
 - E2E: Full Band로 내보내 악보가 보이고, 받은 MusicXML의 `<fifths>`가 -6, 템포가 120, 파트 이름과 약칭이 `title`이며, PDF가 `%PDF`로 시작한다. 재생하면 음이 표시된다. 엔진 파일 요청을 막으면 안내 문구가 나오고 MIDI는 받을 수 있다. 모든 테스트에서 127.0.0.1 외의 요청이 없어야 한다.
 
 ## 5. 라이선스

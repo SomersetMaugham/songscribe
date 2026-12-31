@@ -140,7 +140,8 @@ export default function AudioPart3({
                   />
                 </FormControl>
                 <FormDescription>
-                  Song tempo in beats per minute.
+                  Leave empty to detect it. If the score comes out twice as fast
+                  or slow, enter the beats per minute here.
                 </FormDescription>
                 <FormMessage />
               </FormItem>

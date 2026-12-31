@@ -1,7 +1,7 @@
 // 백엔드(Docker)와 앱을 함께 켠다. Ctrl+C를 누르면 함께 끈다.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -9,11 +9,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 const root = resolve(import.meta.dirname, "..");
 const container = "songscribe-api";
 const imageSource = resolve(root, "scripts/backend");
-// Dockerfile을 고치면 이름이 바뀌어 이미지와 컨테이너를 새로 만든다
-const image = `songscribe-api:${createHash("sha256")
-  .update(readFileSync(resolve(imageSource, "Dockerfile")))
-  .digest("hex")
-  .slice(0, 12)}`;
+// 이 폴더의 파일을 고치면 이름이 바뀌어 이미지와 컨테이너를 새로 만든다
+const imageHash = createHash("sha256");
+const imageFiles = readdirSync(imageSource).filter((name) =>
+  /^Dockerfile$|\.py$/.test(name),
+);
+for (const name of imageFiles.sort()) {
+  imageHash.update(name).update(readFileSync(resolve(imageSource, name)));
+}
+const image = `songscribe-api:${imageHash.digest("hex").slice(0, 12)}`;
 const backendUrl = "http://127.0.0.1:8010";
 // 백엔드의 CORS가 이 주소만 허용한다
 const appUrl = "http://localhost:3000";
@@ -135,7 +139,7 @@ async function startBackend() {
   const currentImage = inspect("container", container, "{{.Config.Image}}");
   backendStarted = true;
   if (currentImage === image) {
-    // 곡을 나눌 때마다 메모리가 쌓여서, 켜져 있어도 새로 시작한다
+    // 켜져 있어도 새로 시작해 앞서 쓴 메모리를 비운다
     console.log("Starting the backend...");
     await run("docker", ["restart", container], { quiet: true });
     return;
@@ -148,7 +152,7 @@ async function startBackend() {
   console.log("Starting the backend...");
   await run("docker", [
     ...["run", "--detach", "--name", container],
-    ...["--platform", "linux/amd64", "--env", "LIMIT_CPU=1"],
+    ...["--platform", "linux/amd64"],
     ...["--publish", "127.0.0.1:8010:8000", image],
   ]);
 }

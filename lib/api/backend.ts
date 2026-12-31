@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { isStemName, Stem, stemInfo, StemName } from "@/lib/stems";
-import type { MidiAdjustments, SeparationMode } from "@/lib/types";
+import type { Beat, MidiAdjustments, SeparationMode } from "@/lib/types";
 import { ApiError, request, YouTubeError } from "./errors";
 
 function post(path: string, fields: Record<string, string | Blob | undefined>) {
@@ -27,25 +27,49 @@ export async function downloadYouTubeAudio(url: string): Promise<File> {
   return new File([blob], "youtube_audio.mp3", { type: blob.type });
 }
 
-export interface SeparationRequest {
+interface SectionRequest {
   file: File;
-  mode: SeparationMode;
-  tempo: number;
   startTime?: number;
   endTime?: number;
 }
 
-/** 음원을 스템으로 나눈다. 모든 스템을 다 읽은 뒤에 돌려준다. */
+export interface Section {
+  /** 요청한 구간을 담는 마디들의 시작과 끝(초) */
+  start: number;
+  end: number;
+  /** `start`부터 잰 박의 위치 */
+  beats: Beat[];
+}
+
+/** 박과 마디를 찾는다. `tempo`를 주면 그 근처의 빠르기에서만 찾는다. */
+export async function findBeats({
+  file,
+  startTime,
+  endTime,
+  tempo,
+}: SectionRequest & { tempo?: number }): Promise<Section> {
+  const response = await post("/beats", {
+    audio_file: file,
+    tempo: tempo ? `${tempo}` : undefined,
+    start_time: startTime ? `${startTime}` : undefined,
+    end_time: endTime ? `${endTime}` : undefined,
+  });
+  return response.json();
+}
+
+export interface SeparationRequest extends SectionRequest {
+  mode: SeparationMode;
+}
+
+/** 음원을 두 시각에서 자르고 스템으로 나눈다. 모든 스템을 다 읽은 뒤에 돌려준다. */
 export async function separate({
   file,
   mode,
-  tempo,
   startTime,
   endTime,
 }: SeparationRequest): Promise<Stem[]> {
   const fields = {
     audio_file: file,
-    tempo: `${tempo}`,
     start_time: startTime ? `${startTime}` : undefined,
     end_time: endTime ? `${endTime}` : undefined,
   };
@@ -75,6 +99,7 @@ export async function readStems(archive: ArrayBuffer): Promise<Stem[]> {
   return stems;
 }
 
+/** 음을 연주된 시각 그대로 담은 MIDI를 돌려준다. 악보의 박에 맞추는 일은 합칠 때 한다. */
 export async function convertToMidi(
   stem: Pick<Stem, "name" | "audioBlob">,
   tempo: number,
@@ -83,13 +108,16 @@ export async function convertToMidi(
   // 백엔드는 이 이름으로 임시 파일을 만들고, 답한 뒤 다음 요청과 동시에 지운다.
   // 이름이 같으면 새로고침으로 버려진 앞 요청의 정리가 새 요청의 파일까지 지운다
   const id = Math.random().toString(36).slice(2);
+  const { percussion, range } = stemInfo(stem.name);
   const response = await post("/audio-to-midi", {
     audio_file: new File([stem.audioBlob], `${stem.name}-${id}`, {
       type: stem.audioBlob.type,
     }),
     tempo: `${tempo}`,
+    minimum_frequency: range && `${range[0]}`,
+    maximum_frequency: range && `${range[1]}`,
     ...adjustments,
-    percussion: stemInfo(stem.name).percussion ? "true" : undefined,
+    percussion: percussion ? "true" : undefined,
   });
   return response.blob();
 }

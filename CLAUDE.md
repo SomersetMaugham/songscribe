@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 개요
 
-Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 16(App Router) 웹 앱이다. 이 저장소는 **프론트엔드만** 담는다. 음원 분리·MIDI 변환은 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보는 브라우저 안에서 만든다. 실행 중에는 백엔드 외의 외부 서비스를 쓰지 않는다(빌드할 때만 `next/font`가 Google Fonts에서 글꼴을 받는다).
+Songscribe는 노래(파일 또는 YouTube 링크)를 악기별로 분리하고 MIDI와 악보로 바꾸는 Next.js 16(App Router) 웹 앱이다. 음원 분리는 별도 Python 백엔드([songscribe-api](https://github.com/gabe-serna/songscribe-api))가 하고, 악보는 브라우저 안에서 만든다. 이 저장소는 프론트엔드와, 그 백엔드에 덧씌우는 박자 찾기·음 인식(`scripts/backend/songscribe_local.py`)을 담는다. 원본 백엔드에는 라이선스가 없으므로 그 코드를 이 저장소로 옮기지 않고 불러 쓰기만 한다. 실행 중에는 백엔드 외의 외부 서비스를 쓰지 않는다(빌드할 때만 `next/font`가 Google Fonts에서 글꼴을 받는다).
 
 ## 명령
 
@@ -26,7 +26,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 ## 환경 변수 (`.env.local`)
 
-`.env.example`을 복사해 만든다. 빌드는 없어도 되지만 `/audio` 흐름은 아래 값과 실행 중인 백엔드가 있어야 동작한다. 로컬 백엔드 실행 명령은 `docs/PLAN.md`의 0단계에 있다. `npm run local`은 원본 이미지에 yt-dlp만 새로 넣은 이미지(`scripts/backend/Dockerfile`)를 쓴다. YouTube 링크가 다시 막히면 그 파일의 버전을 올린다. `tests/fixtures/backend/`는 실제 백엔드 응답이므로 손으로 고치지 않고 `generate.sh`로 다시 만든다.
+`.env.example`을 복사해 만든다. 빌드는 없어도 되지만 `/audio` 흐름은 아래 값과 실행 중인 백엔드가 있어야 동작한다. 백엔드는 `npm run local`이 만드는 이미지(`scripts/backend/Dockerfile`)여야 한다. 원본 이미지에는 `/beats`가 없어 분리 단계에서 실패한다. YouTube 링크가 다시 막히면 그 파일의 버전을 올린다. `tests/fixtures/backend/`는 실제 백엔드 응답이므로 손으로 고치지 않고 `generate.sh`로 다시 만든다.
 
 - `NEXT_PUBLIC_API_BASE_URL`: Python 백엔드 주소
 
@@ -44,11 +44,11 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 공유 상태는 `AudioProvider`의 `useTranscription()`으로 읽는다. `stems`는 `{ name, audioBlob, midi }` 배열이고 `midi.status`는 `pending`(차례 기다림)·`converting`·`ready`·`failed` 중 하나다. 분리가 끝나면 `lib/savedWork.ts`가 마지막 작업 하나를 IndexedDB에 저장하고, 업로드 화면이 이어 할지 묻는다. 이어 하면 편집 단계로 가고 끝나지 않은 변환만 다시 보낸다. 저장하는 모양을 바꾸면 그 파일의 `VERSION`을 올린다.
 
-1. **입력** (`AudioForm` → `AudioPart1~3`, 제출은 `AudioProvider`의 `transcribe()`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, 템포가 비어 있으면 브라우저에서 감지한다(`utils/getTempo.ts`, 실패 시 120). 백엔드는 범위를 벗어난 시각을 오류 없이 무시하므로(곡 끝까지 처리하기도 한다) `app/audio/optionsSchema.ts`가 미리 막는다.
-2. **분리** (`separate()`): Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
-3. **MIDI 변환** (`AudioProvider`의 `startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않고, 파일 이름도 요청마다 다르게 보낸다(새로고침으로 버려진 요청의 정리가 다음 요청과 겹친다). 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
+1. **입력** (`AudioForm` → `AudioPart1~3`, 제출은 `AudioProvider`의 `transcribe()`): 음원, 분리 모드, 시작·끝 시각과 템포를 받는다. YouTube 링크는 `POST /yt-to-mp3`로 파일을 받고, `app/audio/optionsSchema.ts`가 범위를 벗어난 값을 막는다.
+2. **박자 찾기와 분리** (`findBeats()` → `separate()`): `POST /beats`가 박마다 시각과 마디 안의 순서를 돌려주고, 고른 구간을 마디의 처음과 끝까지 넓힌다. 분리는 그 구간으로 한다. 입력한 템포는 박을 찾을 범위를 좁히는 데만 쓰고, 화면과 악보에는 찾은 박의 평균을 적는다. Solo는 `POST /align-audio`의 결과를 `no_vocals` 스템 하나로 쓴다. 나머지 모드는 `POST /split-audio`가 돌려준 zip을 모두 읽은 뒤 돌려준다. zip 안의 파일 이름이 스템 이름이며, 모르는 이름이면 오류다.
+3. **MIDI 변환** (`AudioProvider`의 `startConversion()`): 큐가 `POST /audio-to-midi`를 차례로 부른다. 음은 연주된 시각 그대로 오며 박에 맞춰져 있지 않다. 백엔드가 임시 폴더를 공유하므로 동시에 보내지 않고, 파일 이름도 요청마다 다르게 보낸다(새로고침으로 버려진 요청의 정리가 다음 요청과 겹친다). 재생성과 재시도(`regenerate()`)는 큐의 맨 앞에 들어가고, 그 사이 도착한 같은 스템의 옛 결과는 버린다.
 4. **편집** (`MidiEditor` → `AudioMidiVisualizer` → `PianoRoll`): 원본은 wavesurfer.js, MIDI는 Tone.js Transport로 따로 재생한다. wavesurfer의 진행률이 피아노 롤 스크롤과 건반 표시를 움직인다. `pageUpdate`는 값에 의미가 없고, 토글되면 MIDI 재생을 멈추는 신호다. `PianoRoll`은 화면만 맡고, 그리기는 `utils/drawPianoRoll.ts`, 소리는 `hooks/use-roll-player.ts`(→ `utils/rollPlayer.ts`)가 맡는다. Transport는 악보 재생과 함께 쓰는 전역 하나라서, 자기가 시작한 재생만 멈춰야 한다.
-5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `ExportView` → `lib/score/engraver.ts` → `SheetMusic`): 스템 MIDI를 합치고 악보를 만들어 보여 준다. 재생, PDF, MusicXML도 여기서 나온다. 악보 만들기에 실패해도 MIDI와 음원은 받을 수 있다.
+5. **내보내기** (`MidiEditor.startMerge` → `utils/mergeMidi.ts` → `ExportView` → `lib/score/engraver.ts` → `SheetMusic`): `beats`를 따라 음을 일정한 템포의 자리로 옮기며 스템 MIDI를 합치고(`lib/score/beatGrid.ts`), 악보를 만들어 보여 준다. 그래서 합친 MIDI는 원본 음원과 나란히 재생하면 조금씩 어긋난다. 재생, PDF, MusicXML도 여기서 나온다. 악보 만들기에 실패해도 MIDI와 음원은 받을 수 있다.
 
 ### 악보 만들기
 
@@ -56,7 +56,7 @@ npm run format        # 포맷 고치기 (Tailwind 클래스 정렬 포함). 검
 
 - 엔진 파일은 `predev`·`prebuild`가 `public/vendor/`로 복사한다. `import "webmscore"`를 쓰면 CDN에서 엔진을 받으므로 쓰지 않는다
 - 작업마다 Worker를 새로 만든다. 한 인스턴스로 파일을 두 번 열면 메모리 오류가 날 수 있다
-- 내려받는 MIDI는 원래 합친 MIDI이고, 16분음표 격자에 맞춘 MIDI는 악보에만 쓴다
+- 내려받는 MIDI는 원래 합친 MIDI이고, 읽기 쉽게 정리한 MIDI(`quantizeMidi`)는 악보에만 쓴다
 - `webmscore`는 GPL이다. 앱을 공개 배포하면 GPL 조건을 따라야 한다
 
 ## 주의할 점

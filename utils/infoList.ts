@@ -1,7 +1,7 @@
 export const infoList = [
   "You can adjust the volume and pan of the MIDI audio and original audio while it's playing.",
-  "It is recommended when uploading a solo instrument recording to provide a tempo. Otherwise, the tempo will automatically be calculated.",
-  "If the tempo was not able to be detected properly, it will default to 120 BPM.",
+  "The score follows the beats of the performance, so the bars stay in place even when the tempo drifts.",
+  "If the score comes out twice as fast or slow as the song feels, transcribe it again and enter the tempo yourself.",
   "Hey, I hope you're having a great day. Thank you so much for taking the time to check out my project! ^_^",
   "If there are any unnecessarily high or low notes in the MIDI, you can adjust the min and max frequencies and regenerate it.",
   "If you want the MIDI output to be more like static chords, increase the minimum note length and note segmentation and decrease the confidence threshold.",

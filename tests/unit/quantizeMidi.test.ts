@@ -1,3 +1,4 @@
+import { steadyBeats } from "@/lib/score/beatGrid";
 import { quantizeMidi } from "@/lib/score/quantizeMidi";
 import mergeMidi from "@/utils/mergeMidi";
 import { Midi } from "tonejs-midi-fix";
@@ -161,7 +162,7 @@ describe("quantizeMidi", () => {
   test("템포, 박자표, 조표, 트랙 이름, 악기, 채널을 유지한다", async () => {
     const { combinedMidiBuffer } = await mergeMidi(
       [fixture("midi-guitar.mid"), fixture("midi-drums.mid")],
-      143,
+      steadyBeats(143),
       ["guitar", "drums"],
       "test song",
     );
@@ -171,7 +172,7 @@ describe("quantizeMidi", () => {
     expect(Math.round(quantized.header.tempos[0].bpm)).toBe(143);
     expect(quantized.header.timeSignatures[0].timeSignature).toEqual([4, 4]);
     expect(quantized.header.keySignatures[0]).toMatchObject({
-      key: "Eb",
+      key: "D#",
       scale: "minor",
     });
 

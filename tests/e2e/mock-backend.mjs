@@ -70,6 +70,7 @@ createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": type });
     res.end(fixture(name));
   };
+  if (path === "/beats") return send("application/json", "beats.json");
   if (path === "/align-audio") return send("audio/wav", "align-solo.wav");
   if (path === "/split-audio")
     return send("application/zip", splits[form.separation_mode]);

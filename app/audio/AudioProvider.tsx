@@ -2,6 +2,7 @@
 import {
   convertToMidi,
   downloadYouTubeAudio,
+  findBeats,
   separate,
 } from "@/lib/api/backend";
 import { createConversionQueue } from "@/lib/conversionQueue";
@@ -13,13 +14,13 @@ import {
   SavedMidi,
   SavedWork,
 } from "@/lib/savedWork";
+import { averageTempo } from "@/lib/score/beatGrid";
 import type { MidiState, Stem, StemName } from "@/lib/stems";
 import type {
   AudioFormData,
   MidiAdjustments,
   SeparationMode,
 } from "@/lib/types";
-import getTempo from "@/utils/getTempo";
 import React, {
   createContext,
   MutableRefObject,
@@ -174,24 +175,35 @@ export const AudioProvider = ({ children }: { children: ReactNode }) => {
       const file =
         audioForm.audio_file ??
         (await downloadYouTubeAudio(audioForm.audio_link!));
-      const tempo = options.tempo || (await getTempo(file));
-      const separated = await separate({
+      const { start, end, beats } = await findBeats({
         file,
-        mode: audioForm.separation_mode!,
-        tempo,
+        tempo: options.tempo,
         startTime: options.start_time,
         endTime: options.end_time,
       });
+      const tempo = averageTempo(beats);
+      const separated = await separate({
+        file,
+        mode: audioForm.separation_mode!,
+        startTime: start,
+        endTime: end,
+      });
       // 기다리는 사이에 화면을 떠났으면 결과를 쓸 곳이 없다
       if (!isMounted.current) return;
-      const form = { ...audioForm, ...options, audio_file: file, tempo };
+      const form = {
+        ...audioForm,
+        ...options,
+        audio_file: file,
+        tempo,
+        beats,
+      };
       const pending = separated.map(({ name, audioBlob }) => ({
         name,
         audioBlob,
         midi: { status: "pending" as const },
       }));
       startConversion({ form, stems: pending }, tempo);
-      dispatch({ type: "separated", file, tempo });
+      dispatch({ type: "separated", file, tempo, beats });
     } catch (error) {
       if (!isMounted.current) return;
       dispatch({ type: "separationFailed" });

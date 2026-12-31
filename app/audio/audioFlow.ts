@@ -1,4 +1,4 @@
-import type { AudioFormData, SeparationMode } from "@/lib/types";
+import type { AudioFormData, Beat, SeparationMode } from "@/lib/types";
 
 /** 화면에 보이는 단계. 위에서 아래로 진행하고, 분리에 실패하면 처음으로 돌아간다. */
 export type Step =
@@ -17,7 +17,7 @@ export type FlowEvent =
   | { type: "songChosen"; song: Song }
   | { type: "modeChosen"; mode: SeparationMode }
   | { type: "optionsSubmitted"; options: Options }
-  | { type: "separated"; file: File; tempo: number }
+  | { type: "separated"; file: File; tempo: number; beats: Beat[] }
   | { type: "separationFailed" }
   | { type: "exported" };
 
@@ -45,7 +45,12 @@ export function flowReducer(state: FlowState, event: FlowEvent): FlowState {
       if (step !== "separating") return state;
       return {
         step: "editing",
-        form: { ...form, audio_file: event.file, tempo: event.tempo },
+        form: {
+          ...form,
+          audio_file: event.file,
+          tempo: event.tempo,
+          beats: event.beats,
+        },
       };
     case "separationFailed":
       return step === "separating" ? initialFlow : state;
